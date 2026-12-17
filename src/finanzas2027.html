@@ -124,6 +124,7 @@ td input[type=number]{min-width:84px}
 td input.nm{min-width:190px}
 td input[type=checkbox]{width:16px}
 .muted{color:var(--ink3)} .neg{color:var(--crit)} .pos{color:var(--good)}
+/* ronda 18 · Team Junior */ .tjv td.v{white-space:nowrap} .tjv input.nm{min-width:200px}
 .alert{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--line)}
 .alert:first-of-type{border-top:0}
 .alert .t{flex:1;min-width:0}
@@ -571,7 +572,7 @@ function pillS(e){return `<span class="pill ${e.cls}">${e.ic} ${esc(e.txt)}</spa
 
 /* ============ vistas ============ */
 let C=null;
-const TABS=[['rapida','⚡ Vista rápida'],['resumen','📊 Resumen'],['gastos','💸 Gastos'],['flujo','📈 Flujo de caja'],['calendario','🏁 Calendario'],['sponsors','🤝 Sponsors'],['pilotos','🧑 Pilotos'],['pagos','📅 Plan de pagos'],['cobranza','💰 Cobranza'],['ajustes','⚙️ Ajustes']];
+const TABS=[['rapida','⚡ Vista rápida'],['resumen','📊 Resumen'],['gastos','💸 Gastos'],['flujo','📈 Flujo de caja'],['calendario','🏁 Calendario'],['sponsors','🤝 Sponsors'],['pilotos','🧑 Pilotos'],['pagos','📅 Plan de pagos'],['cobranza','💰 Cobranza'],['tj','🏍️ Team Junior'],['ajustes','⚙️ Ajustes']];
 function kpi(lab,val,note,bad){return `<div class="card kpi ${bad?'bad':''}"><div class="lab">${lab}</div><div class="val">${val}</div><div class="note">${note}</div></div>`}
 /* caja más baja y faltante, en la moneda de la vista (el mes se elige en US$) */
 const cajaMinV=C=>enCLP(C.minSaldo,C.tcAjAcum[C.minMes]), extraV=C=>Math.max(0,-cajaMinV(C));
@@ -1250,7 +1251,7 @@ function vDatos(){ const e=S.est||EST0(); const on=!!(EMB&&e.on);
    <div class="row2" style="margin-top:8px"><label class="btn" style="cursor:pointer">Importar desde archivo<input id="datfile" type="file" accept=".json,application/json" style="display:none"></label><button class="btn" data-act="export">Exportar como texto</button><button class="btn" data-act="importJson">Importar el texto pegado</button>${hayRespaldoImport()?'<button class="btn" data-act="deshacerImport">Deshacer la última importación</button>':''}${S.est&&S.est.on?'':'<button class="btn danger" data-act="reset">Empezar de cero (datos de ejemplo)</button>'}</div>${S.est&&S.est.on?'<p class="note" style="margin-top:6px">Los datos son compartidos: importar un archivo reemplaza lo que ven todos (Antonio, Patricia y Alexis). Para volver a una versión anterior usa el Historial de arriba; «empezar de cero» no está disponible aquí.</p>':''}
    <p class="note">Importar reemplaza todo${on?' y se guarda en el servidor para todos':''}. Se puede deshacer con «Deshacer la última importación»${on?' o con un respaldo':''}.</p>
    <textarea id="dat" aria-label="Texto de exportación e importación de datos" style="margin-top:10px" placeholder="Aquí aparece el texto exportado. Para importar, pega el texto y pulsa «Importar el texto pegado»."></textarea></details><div id="datmsg" class="note"></div></div></div>` }
-const VIEWS={rapida:vRapida,resumen:vResumen,gastos:vGastos,flujo:vFlujo,calendario:vCalendario,sponsors:vSponsors,pilotos:vPilotos,pagos:vPagos,cobranza:vCobranza,ajustes:vAjustes};
+const VIEWS={rapida:vRapida,resumen:vResumen,gastos:vGastos,flujo:vFlujo,calendario:vCalendario,sponsors:vSponsors,pilotos:vPilotos,pagos:vPagos,cobranza:vCobranza,tj:vTJ,ajustes:vAjustes};
 
 /* ============ cabecera y render ============ */
 function renderCtrls(){
@@ -1386,6 +1387,7 @@ document.addEventListener('change',e=>{
   if(/^pilotos\.[^.]+\.contrato$/.test(path)||(/^pilotos\.[^.]+\.estado$/.test(path)&&v==='Contrato firmado')) ctDesdeFicha(o);
   { const mc=/^pilotos\.([^.]+)\.contratoDoc\.(\w+)$/.exec(path); if(mc) ctEditar(o,k,v,prev,mc[1]); else if(path==='ctCarpeta') ctEditarCarpeta(o,v,prev) }
   if(/^ui\.aplazo\./.test(path)) aplazoSync(path);
+  if(/^items\.tj2027\.tj\./.test(path)) tjSanear(path,o,k,prev); /* ronda 18 · Team Junior */
   save();
   /* en campos de texto el repintado espera un instante: si el foco pasó a un botón o a una fila, su clic ya repinta (si no, el clic se perdería) */
   if(ptrAbajo){ dirtyRender=true; setTimeout(()=>{ if(dirtyRender&&!ptrAbajo) render() },1500); return }
@@ -1591,6 +1593,257 @@ function cargarEstado(o){
 function estTumbasDesde(viejo){ if(!viejo||!S.est||!S.est.on) return; ['pilotos','sponsors','items','fechas','real'].forEach(col=>{ const ahora=new Set((S[col]||[]).map(x=>x.id)); (viejo[col]||[]).forEach(x=>{ if(x&&x.id&&!ahora.has(x.id)) tumba(x.id) }) }) }
 document.addEventListener('click',e=>{ const b=e.target.closest('[data-act]'); if(!b) return; if(e.target.closest('input,select,textarea')&&b.tagName==='TR') return; const f=ACT[b.dataset.act]; if(f){ if(b.tagName==='TR'&&e.target.closest('button')) return; f(b) } });
 
+/* ============ ronda 18 · Team Junior Latin America 2027 (Moto4 European Cup) ============
+   Planilla de inversión y flujo del Team Junior, en euros y SIN IVA. Pedido de Antonio (17-12-2026):
+   inversión inicial (motos, motores, repuestos de la cotización del proveedor, accesorios), personal por moto
+   (2 mecánicos y 1 telemétrico por moto, 2 ingenieros jefe, 1 gomero que también es el chofer), inyección por carrera
+   según el calendario 2027 y flujo mes a mes. Él escribe nombres, cantidades y valores (cantidad × valor, nada escondido).
+   Dónde se guarda: en UNA sola línea de la lista de gastos (id «tj2027», archivada y en 0), así viaja al servidor igual que
+   cualquier línea, Patricia (clave de cobranza) no la recibe, y NO suma nada en los números de la Moto4 Latin Cup. */
+const TJ_ID='tj2027';
+const TJ_MODOS={inv:[['moto','por moto'],['fija','fija']],per:[['moto','por moto'],['fija','fija']],car:[['fija','fija'],['moto','por moto'],['persona','por persona']]};
+const TJ_PAGO=[['carrera','por carrera'],['mes','mensual']];
+const TJ_MESES=MONTHS.map((m,i)=>[i,i===0?'Nov–Dic 2026':m+' 2027']);
+const TJ_MAX={inv:40,per:30,car:40,fec:15,ing:40,rep:500};
+let TJ_PEND=null, TJ_MSG='';
+const TJ_TOPE=350000; /* margen bajo los 400.000 caracteres que guarda el servidor */
+const tjCabe=extra=>{ try{ return JSON.stringify(estPayload()).length+(extra||0)<=TJ_TOPE }catch(e){ return true } };
+const tjIt=()=>S.items.find(x=>x&&x.id===TJ_ID&&x.tj&&typeof x.tj==='object'&&!Array.isArray(x.tj));
+const eur=v=>(v<0&&Math.round(Math.abs(v))>0?'−':'')+'€ '+nf.format(Math.round(Math.abs(+v||0)));
+const eur2=v=>'€ '+nf2.format(Math.round((+v||0)*100)/100);
+function tjNuevo(){ const L=(nombre,o)=>Object.assign({id:uid('t'),nombre,qty:1,unit:0,nota:''},o);
+  return {v:1,motos:5,viajeros:0,desde:4,hasta:10,
+    inv:[L('Moto Honda NSF250R 2027',{modo:'moto',mes:3}),L('Motor completo de repuesto NSF250R',{modo:'moto',mes:3}),L('Repuestos (lista de la cotización)',{modo:'rep',mes:3}),L('Accesorios',{modo:'fija',mes:3}),L('Camión o furgón',{modo:'fija',mes:3}),L('Herramientas y equipamiento de box',{modo:'fija',mes:3}),L('Equipos de telemetría',{modo:'fija',mes:3})],
+    rep:[],
+    per:[L('Mecánico',{modo:'moto',qty:2,pago:'carrera'}),L('Telemétrico',{modo:'moto',qty:1,pago:'carrera'}),L('Ingeniero jefe',{modo:'fija',qty:2,pago:'carrera'}),L('Gomero y chofer',{modo:'fija',qty:1,pago:'carrera',nota:'La misma persona maneja el camión y atiende los neumáticos.'})],
+    car:[],
+    fec:[['Estoril (Portugal)',5],['Barcelona-Catalunya (España)',6],['Brno (Chequia)',6],['Misano (Italia)',7],['Magny-Cours (Francia)',8],['MotorLand Aragón (España)',9],['Valencia · final (España)',10]].map(([n,m])=>({id:uid('t'),nombre:n,mes:m,corre:true,extra:0,nota:'Mes estimado'})),
+    ing:[],imp:null} }
+/* sana lo que llega (del servidor o de un archivo importado): nada raro se imprime ni se suma */
+function tjNorm(t){ const num=(x,max)=>{ const v=+x; return v>=0&&v<=max?Math.round(v*100)/100:0 }; const txt=(x,n)=>String(x==null?'':x).replace(/[\u0000-\u001f\u007f]+/g,' ').slice(0,n);
+  const idOk=x=>/^[A-Za-z0-9_-]{1,40}$/.test(String(x||''))&&!['__proto__','constructor','prototype'].includes(String(x))?String(x):uid('t'); const mes=x=>Math.max(0,Math.min(12,Math.round(+x||0)));
+  const lista=(a,k,f)=>{ const vis=new Set(); return (Array.isArray(a)?a:[]).filter(x=>x&&typeof x==='object'&&!Array.isArray(x)).slice(0,TJ_MAX[k]).map(x=>{ let id=idOk(x.id); if(vis.has(id)) id=uid('t'); vis.add(id); return f(x,id) }) };
+  const o={v:1,motos:Math.max(0,Math.min(50,Math.round(+t.motos||0))),viajeros:Math.max(0,Math.min(200,Math.round(+t.viajeros||0))),desde:Math.max(1,Math.min(12,Math.round(+t.desde||1))),hasta:Math.max(1,Math.min(12,Math.round(+t.hasta||12)))};
+  if(o.desde>o.hasta) o.hasta=o.desde;
+  const modo=(x,k)=>{ const ok=TJ_MODOS[k].map(m=>m[0]); return ok.includes(x)?x:ok[0] };
+  o.inv=lista(t.inv,'inv',(x,id)=>({id,nombre:txt(x.nombre,80),modo:x.modo==='rep'?'rep':modo(x.modo,'inv'),qty:num(x.qty,1e6),unit:num(x.unit,1e9),mes:mes(x.mes),nota:txt(x.nota,200)}));
+  /* una sola línea «Repuestos» (la que suma la lista): si hay más, las otras pasan a fijas; si no hay, se agrega */
+  { let r=0; o.inv.forEach(L=>{ if(L.modo==='rep'){ r++; if(r>1) L.modo='fija' } }); if(!r&&o.inv.length<TJ_MAX.inv) o.inv.push({id:uid('t'),nombre:'Repuestos (lista de la cotización)',modo:'rep',qty:1,unit:0,mes:3,nota:''}) }
+  o.rep=lista(t.rep,'rep',(x,id)=>({id,pn:txt(x.pn,40),nombre:txt(x.nombre,80),qty:num(x.qty,1e6),unit:num(x.unit,1e9)}));
+  o.per=lista(t.per,'per',(x,id)=>({id,nombre:txt(x.nombre,80),modo:modo(x.modo,'per'),qty:num(x.qty,1e6),pago:x.pago==='mes'?'mes':'carrera',unit:num(x.unit,1e9),nota:txt(x.nota,200)}));
+  o.car=lista(t.car,'car',(x,id)=>({id,nombre:txt(x.nombre,80),modo:modo(x.modo,'car'),qty:num(x.qty,1e6),pago:x.pago==='mes'?'mes':'carrera',unit:num(x.unit,1e9),nota:txt(x.nota,200)}));
+  o.fec=lista(t.fec,'fec',(x,id)=>({id,nombre:txt(x.nombre,80),mes:mes(x.mes),corre:x.corre!==false,extra:num(x.extra,1e9),nota:txt(x.nota,200)}));
+  o.ing=lista(t.ing,'ing',(x,id)=>({id,nombre:txt(x.nombre,80),unit:num(x.unit,1e9),mes:mes(x.mes),nota:txt(x.nota,200)}));
+  const im=t.imp&&typeof t.imp==='object'?t.imp:null; o.imp=im?{archivo:txt(im.archivo,80),fecha:DATE_RE.test(String(im.fecha||''))?String(im.fecha):'',n:Math.max(0,Math.round(+im.n||0)),total:num(im.total,1e10)}:null;
+  return o }
+/* cálculo: todo en euros, cantidad × valor; «por moto» multiplica por las motos y «por persona» por la gente del equipo técnico */
+function tjCalc(t){ const motos=+t.motos||0;
+  const cantP=L=>L.modo==='moto'?(+L.qty||0)*motos:(+L.qty||0);
+  const personas=sum(t.per.map(cantP)); const viajan=personas+(+t.viajeros||0); /* «por persona» = personal técnico + pilotos y otros que viajan */
+  const cant=L=>L.modo==='moto'?(+L.qty||0)*motos:L.modo==='persona'?(+L.qty||0)*viajan:L.modo==='rep'?1:(+L.qty||0);
+  const repTot=sum(t.rep.map(r=>(+r.qty||0)*(+r.unit||0)));
+  const valor=L=>L.modo==='rep'?repTot:(+L.unit||0);
+  const inv=t.inv.map(L=>({L,q:cant(L),u:valor(L),tot:cant(L)*valor(L)})); const invTot=sum(inv.map(x=>x.tot));
+  const per=t.per.map(L=>({L,q:cantP(L),tot:cantP(L)*(+L.unit||0)}));
+  const meses=Math.max(0,t.hasta-t.desde+1);
+  const perCar=sum(per.filter(x=>x.L.pago!=='mes').map(x=>x.tot)), perMes=sum(per.filter(x=>x.L.pago==='mes').map(x=>x.tot));
+  const car=t.car.map(L=>({L,q:cant(L),tot:cant(L)*(+L.unit||0)})); const carTot=sum(car.filter(x=>x.L.pago!=='mes').map(x=>x.tot)), carMes=sum(car.filter(x=>x.L.pago==='mes').map(x=>x.tot));
+  const porCarrera=perCar+carTot; /* lo que cuesta cada fecha, sin los extras propios de cada una */
+  const fec=t.fec.map(f=>({f,per:f.corre?perCar:0,gas:f.corre?carTot:0,extra:f.corre?(+f.extra||0):0})); fec.forEach(x=>{ x.tot=x.per+x.gas+x.extra });
+  const nFec=t.fec.filter(f=>f.corre).length; const carrerasTot=sum(fec.map(x=>x.tot)); const mensualTot=(perMes+carMes)*meses;
+  const ingTot=sum(t.ing.map(i=>+i.unit||0));
+  const M=[...Array(13)].map(()=>({inv:0,car:0,sue:0,ing:0}));
+  inv.forEach(x=>{ M[x.L.mes].inv+=x.tot }); fec.forEach(x=>{ M[x.f.mes].car+=x.tot });
+  for(let m=t.desde;m<=t.hasta;m++) M[m].sue+=perMes+carMes; t.ing.forEach(i=>{ M[i.mes].ing+=+i.unit||0 });
+  let acu=0, minAcu=0, minMes=-1; M.forEach((x,i)=>{ x.gas=x.inv+x.car+x.sue; x.neto=x.ing-x.gas; acu+=x.neto; x.acu=acu; if(acu<minAcu-0.004){ minAcu=acu; minMes=i } });
+  const total=invTot+carrerasTot+mensualTot;
+  return {motos,personas,viajan,inv,invTot,repTot,per,perCar,perMes,meses,car,carTot,carMes,porCarrera,promFecha:nFec?(carrerasTot+(perMes+carMes)*meses)/nFec:0,fec,nFec,carrerasTot,mensualTot,ingTot,M,total,neto:ingTot-total,minAcu,minMes,
+    cuadra:Math.abs(sum(M.map(x=>x.gas))-total)<0.01} }
+function tjKpis(c){ return `<div class="grid kpis">${kpi('Inversión inicial',eur(c.invTot),'Motos, motores, repuestos y accesorios')}${kpi('Inyección por carrera',eur(c.porCarrera),'Costo de cada fecha'+(c.mensualTot>0.5||sum(c.fec.map(x=>x.extra))>0.5?' · promedio con todo: '+eur(c.promFecha):''))}${kpi('Carreras de la temporada',eur(c.carrerasTot),c.nFec+' fechas'+(c.mensualTot>0.5?' · mensuales '+eur(c.mensualTot):''))}${kpi('Total temporada 2027',eur(c.total),'Inversión + carreras'+(c.mensualTot>0.5?' + mensuales':'')+' · sin IVA')}</div>` }
+function vTJ(){
+  if(S.ui.vista==='equipo') return `<div class="card"><h2>Team Junior 2027</h2><p class="note">En la vista Equipo no se muestra (tiene sueldos). Cambia a la vista <b>Dirección</b> arriba.</p></div>`;
+  const it=tjIt();
+  if(!it) return `<div class="card"><h2>Team Junior Latin America 2027 · Moto4 European Cup</h2>
+    <p>Planilla de inversión y flujo del Team Junior, en euros y sin IVA. Separada de la Moto4 Latin Cup: no cambia ningún número de las otras pestañas.</p>
+    <p class="note">Al crearla trae: 5 motos; Moto Honda NSF250R, motor de repuesto, repuestos y accesorios (valores en 0 para que escribas los tuyos); 2 mecánicos y 1 telemétrico por moto, 2 ingenieros jefe y 1 gomero que también es el chofer; y las 7 fechas 2027 de FIM MotoJunior.</p>
+    <div class="row2" style="margin-top:10px"><button class="btn pri" data-act="tjCrear">Crear planilla Team Junior 2027</button>${S.ui.tjMsg?`<span class="note" style="color:var(--crit)">${esc(S.ui.tjMsg)}</span>`:''}</div></div>`;
+  const t=it.tj, c=tjCalc(t), B='items.'+TJ_ID+'.tj.';
+  /* montos y cantidades en campo de texto: acepta «12.500» y «53,82» como se escribe en Chile (un campo numérico guardaría 12,5) */
+  const tin=(p,v,st)=>`<input data-path="${p}" data-t="s" type="text" inputmode="decimal" value="${esc(nf2.format(+v||0))}" style="text-align:right;${st||''}">`;
+  const nm=(p,v,ph)=>`<input class="nm" data-path="${p}" data-t="s" value="${esc(v)}" maxlength="80" ${ph?`placeholder="${esc(ph)}"`:''}>`;
+  const nota=(p,v)=>`<input data-path="${p}" data-t="s" value="${esc(v)}" maxlength="200" placeholder="Nota" style="min-width:140px">`;
+  const del=(k,id)=>`<button class="btn sm danger" data-act="tjDel" data-v="${k}" data-id="${esc(id)}" title="Borrar la línea" aria-label="Borrar la línea">✕</button>`;
+  const add=(k,lab)=>`<button class="btn pri" data-act="tjAdd" data-v="${k}">${lab}</button>`;
+  const qtyCell=(p,L,k)=>`<span class="row2" style="gap:4px;flex-wrap:nowrap">${tin(p+'.qty',L.qty,'width:64px')}${sel(p+'.modo',L.modo,TJ_MODOS[k],'style="min-width:118px"')}</span>`;
+  /* 1 · inversión inicial */
+  const invRows=c.inv.map(x=>{ const L=x.L, p=B+'inv.'+L.id, rep=L.modo==='rep';
+    return `<tr><td>${nm(p+'.nombre',L.nombre)}${rep?`<div class="note">Suma de la lista de repuestos de abajo (${t.rep.length} piezas)</div>`:''}</td><td>${rep?'<span class="note">lista</span>':qtyCell(p,L,'inv')}</td><td class="r v">${nf2.format(x.q)}</td><td>${rep?`<span class="v">${eur2(x.u)}</span>`:tin(p+'.unit',L.unit,'min-width:110px')}</td><td class="r v">${eur(x.tot)}</td><td>${sel(p+'.mes',L.mes,TJ_MESES,'style="min-width:110px"')}</td><td>${nota(p+'.nota',L.nota)}</td><td>${rep?'':del('inv',L.id)}</td></tr>` }).join('');
+  /* 2 · repuestos (detalle de la cotización) */
+  const bus=String(S.ui.tjBus||'').trim().toLowerCase(); let reps=t.rep.map(r=>({r,tot:(+r.qty||0)*(+r.unit||0)}));
+  if(bus) reps=reps.filter(x=>(x.r.pn+' '+x.r.nombre).toLowerCase().includes(bus)); if(S.ui.tjOrd==='total') reps=reps.slice().sort((a,b)=>b.tot-a.tot);
+  const repRows=reps.map(({r,tot})=>{ const p=B+'rep.'+r.id; return `<tr><td><input data-path="${p}.pn" data-t="s" value="${esc(r.pn)}" maxlength="40" style="width:130px"></td><td>${nm(p+'.nombre',r.nombre)}</td><td>${tin(p+'.qty',r.qty,'width:70px')}</td><td>${tin(p+'.unit',r.unit,'width:100px')}</td><td class="r v">${eur2(tot)}</td><td>${del('rep',r.id)}</td></tr>` }).join('');
+  const pend=TJ_PEND?`<div class="banner" style="margin:10px 0"><b>${esc(TJ_PEND.origen)}: ${TJ_PEND.rows.length} piezas, total ${eur2(sum(TJ_PEND.rows.map(r=>r.qty*r.unit)))}.</b> ${t.rep.length?`Reemplaza la lista actual (${t.rep.length} piezas, ${eur2(c.repTot)}).`:''} <button class="btn pri sm" data-act="tjImpOk">${t.rep.length?'Reemplazar la lista':'Cargar la lista'}</button> <button class="btn sm" data-act="tjImpCancel">Cancelar</button></div>`:'';
+  const imp=t.imp?`<span class="note">Última carga: ${esc(t.imp.archivo||'')} · ${t.imp.fecha?fdate(t.imp.fecha):''} · ${nf.format(t.imp.n)} piezas · ${eur2(t.imp.total)}</span>`:'';
+  const repCard=`<div class="card" style="margin-top:12px"><h2>Repuestos · detalle de la cotización <span class="note" style="text-transform:none;letter-spacing:0">${t.rep.length} piezas · ${eur2(c.repTot)} sin IVA</span></h2>
+    <div class="row2" style="gap:8px;flex-wrap:wrap"><label class="btn" style="cursor:pointer">📎 Subir Excel de la cotización<input id="tjfile" type="file" accept=".xlsx,.csv,.txt" style="display:none"></label>
+      <button class="btn" data-act="tjPegarVer">📋 Pegar desde Excel</button>${t.rep.length?`<button class="btn" data-act="tjRepVer">${S.ui.tjRep?'Ocultar detalle':'Ver detalle ('+t.rep.length+')'}</button>`:''}${imp}</div>
+    ${S.ui.tjPegar?`<div style="margin-top:8px"><textarea id="tjpaste" placeholder="Copia en Excel las columnas Número de parte, Descripción, Cantidad y Precio (con o sin títulos) y pégalas aquí"></textarea><div class="row2" style="margin-top:6px"><button class="btn pri sm" data-act="tjPegarLeer">Leer lo pegado</button><button class="btn sm" data-act="tjPegarVer">Cerrar</button></div></div>`:''}
+    ${TJ_MSG?`<p class="note" style="color:var(--crit)">${esc(TJ_MSG)}</p>`:''}${pend}
+    ${S.ui.tjRep&&t.rep.length?`<div class="row2" style="gap:8px;margin:10px 0 6px"><label class="f">Buscar<input data-path="ui.tjBus" data-t="s" value="${esc(S.ui.tjBus||'')}" placeholder="Pieza o número" style="width:180px"></label><label class="f">Orden${sel('ui.tjOrd',S.ui.tjOrd||'lista',[['lista','como la cotización'],['total','mayor total primero']])}</label>${bus?`<span class="note">${reps.length} de ${t.rep.length}</span>`:''}</div>
+    <div class="tw"><table><thead><tr><th>N.º de parte</th><th>Descripción</th><th class="r">Cantidad</th><th class="r">Precio €</th><th class="r">Total</th><th></th></tr></thead><tbody>${repRows}
+    <tr class="tot"><td colspan="4">Total de la lista</td><td class="r v">${eur2(c.repTot)}</td><td></td></tr></tbody></table></div><div class="row2" style="margin-top:8px">${add('rep','+ Agregar pieza')}</div>`:''}
+    <p class="note">La lista es para todo el equipo: no cambia con el número de motos.</p>${!t.rep.length?'<p class="note">Sube el Excel de la cotización o pega sus columnas. Lee: número de parte, descripción, cantidad y precio unitario sin IVA.</p>':''}</div>`;
+  /* 3 · personal */
+  const perRows=c.per.map(x=>{ const L=x.L, p=B+'per.'+L.id; return `<tr><td>${nm(p+'.nombre',L.nombre,'Puesto')}</td><td>${qtyCell(p,L,'per')}</td><td class="r v">${nf2.format(x.q)}</td><td>${sel(p+'.pago',L.pago,TJ_PAGO,'style="min-width:110px"')}</td><td>${tin(p+'.unit',L.unit,'min-width:100px')}</td><td class="r v">${eur(x.tot)}</td><td class="r v">${eur(L.pago==='mes'?x.tot*c.meses:x.tot*c.nFec)}</td><td>${nota(p+'.nota',L.nota)}</td><td>${del('per',L.id)}</td></tr>` }).join('');
+  /* 4 · gastos de cada carrera */
+  const carRows=c.car.map(x=>{ const L=x.L, p=B+'car.'+L.id; return `<tr><td>${nm(p+'.nombre',L.nombre,'Ej.: hotel, vuelos, taller')}</td><td>${qtyCell(p,L,'car')}</td><td class="r v">${nf2.format(x.q)}</td><td>${sel(p+'.pago',L.pago,TJ_PAGO,'style="min-width:110px"')}</td><td>${tin(p+'.unit',L.unit,'min-width:100px')}</td><td class="r v">${eur(x.tot)}</td><td class="r v">${eur(L.pago==='mes'?x.tot*c.meses:x.tot*c.nFec)}</td><td>${nota(p+'.nota',L.nota)}</td><td>${del('car',L.id)}</td></tr>` }).join('');
+  /* 5 · calendario e inyección por carrera */
+  const fecRows=c.fec.map(x=>{ const f=x.f, p=B+'fec.'+f.id; return `<tr${f.corre?'':' style="opacity:.55"'}><td>${nm(p+'.nombre',f.nombre)}</td><td>${sel(p+'.mes',f.mes,TJ_MESES,'style="min-width:110px"')}</td><td>${chk(p+'.corre',f.corre,'title="¿Se corre?"')}</td><td class="r v">${eur(x.per)}</td><td class="r v">${eur(x.gas)}</td><td>${tin(p+'.extra',f.extra,'width:100px')}</td><td class="r v">${eur(x.tot)}</td><td>${nota(p+'.nota',f.nota)}</td><td>${del('fec',f.id)}</td></tr>` }).join('');
+  /* 6 · ingresos (opcional) */
+  const ingRows=t.ing.map(i=>{ const p=B+'ing.'+i.id; return `<tr><td>${nm(p+'.nombre',i.nombre,'Ej.: piloto, sponsor')}</td><td>${tin(p+'.unit',i.unit,'min-width:110px')}</td><td>${sel(p+'.mes',i.mes,TJ_MESES,'style="min-width:110px"')}</td><td>${nota(p+'.nota',i.nota)}</td><td>${del('ing',i.id)}</td></tr>` }).join('');
+  /* 7 · flujo mes a mes */
+  const conMov=c.M.map((x,i)=>({x,i})).filter(({x})=>Math.abs(x.gas)>0.004||Math.abs(x.ing)>0.004);
+  const fluRows=conMov.map(({x,i})=>`<tr><td>${esc(TJ_MESES[i][1])}</td><td class="r v">${eur(x.inv)}</td><td class="r v">${eur(x.car)}</td><td class="r v">${eur(x.sue)}</td><td class="r v">${eur(x.ing)}</td><td class="r v ${x.neto<-0.5?'neg':''}">${eur(x.neto)}</td><td class="r v ${x.acu<-0.5?'neg':''}">${eur(x.acu)}</td></tr>`).join('');
+  const tot=k=>sum(c.M.map(x=>x[k]));
+  return `<div class="tjv"><div class="card"><h2>Team Junior Latin America 2027 · Moto4 European Cup</h2>
+    <div class="row2" style="gap:12px;flex-wrap:wrap"><label class="f">Motos ${inp(B+'motos',t.motos,'n','style="width:64px" min="0" max="50"')}</label><span class="note">Personal técnico: <b>${nf2.format(c.personas)} personas</b> · fechas que se corren: <b>${c.nFec}</b> · euros, sin IVA. No suma en los números de la Moto4 Latin Cup.</span><button class="btn" data-act="tjCsv" style="margin-left:auto">⬇ Descargar para Excel</button></div><p class="note" style="margin:8px 0 0">La planilla se guarda completa: si Antonio y Alexis la editan al mismo tiempo, queda la última versión guardada.</p></div>
+   <div class="sec">${tjKpis(c)}</div>
+   <div class="sec"><h2>1 · Inversión inicial</h2>
+    <div class="tw"><table><thead><tr><th>Concepto</th><th>Cantidad</th><th class="r">Total unid.</th><th>Valor unitario €</th><th class="r">Total</th><th>Mes de pago</th><th>Nota</th><th></th></tr></thead><tbody>${invRows}
+    <tr class="tot"><td colspan="4">Total inversión inicial</td><td class="r v">${eur(c.invTot)}</td><td colspan="3"></td></tr></tbody></table></div>
+    <div class="row2" style="margin-top:10px">${add('inv','+ Agregar a la inversión')}</div>
+    <p class="note">«Por moto» multiplica la cantidad por las motos (hoy ${c.motos}). Ejemplo: 1 motor de repuesto por moto = ${c.motos} motores.</p>${repCard}</div>
+   <div class="sec"><h2>2 · Personal</h2>
+    <div class="tw"><table><thead><tr><th>Puesto</th><th>Cantidad</th><th class="r">Personas</th><th>Pago</th><th>Valor por persona €</th><th class="r">Total por carrera o mes</th><th class="r">Total temporada</th><th>Nota</th><th></th></tr></thead><tbody>${perRows}
+    <tr class="tot"><td>Total</td><td></td><td class="r v">${nf2.format(c.personas)}</td><td colspan="2"></td><td class="r v">${eur(c.perCar+c.perMes)}</td><td class="r v">${eur(c.perCar*c.nFec+c.perMes*c.meses)}</td><td colspan="2"></td></tr></tbody></table></div>
+    <div class="row2" style="margin-top:10px">${add('per','+ Agregar puesto')}<label class="f">Meses de la temporada (sueldos y gastos mensuales) de ${sel(B+'desde',t.desde,TJ_MESES.slice(1))} a ${sel(B+'hasta',t.hasta,TJ_MESES.slice(1))}</label></div>
+    <p class="note">«Por carrera»: se paga en cada fecha que se corre. «Mensual»: se paga cada mes entre los meses elegidos (${c.meses} meses).</p></div>
+   <div class="sec"><h2>3 · Gastos por carrera o mensuales</h2>
+    <div class="tw"><table><thead><tr><th>Gasto</th><th>Cantidad</th><th class="r">Total unid.</th><th>Pago</th><th>Valor €</th><th class="r">Por carrera o mes</th><th class="r">Temporada</th><th>Nota</th><th></th></tr></thead><tbody>${carRows||'<tr><td colspan="9" class="note">Todavía no hay gastos. Agrega los tuyos: hotel, vuelos, comida, combustible del camión, neumáticos, inscripción (por carrera); taller, seguros, leasing (mensual).</td></tr>'}
+    <tr class="tot"><td colspan="5">Total (sin personal)</td><td class="r v">${eur(c.carTot+c.carMes)}</td><td class="r v">${eur(c.carTot*c.nFec+c.carMes*c.meses)}</td><td colspan="2"></td></tr></tbody></table></div>
+    <div class="row2" style="margin-top:10px">${add('car','+ Agregar gasto')}<label class="f">Pilotos y otros que viajan ${inp(B+'viajeros',t.viajeros,'n','style="width:64px" min="0" max="200"')}</label></div>
+    <p class="note">«Por persona» multiplica por el personal técnico más los pilotos y otros que viajan (hoy ${nf2.format(c.viajan)} personas). «Mensual» se paga cada mes de la temporada (${c.meses} meses).</p></div>
+   <div class="sec"><h2>4 · Calendario e inyección por carrera</h2>
+    <div class="tw"><table><thead><tr><th>Fecha</th><th>Mes</th><th>¿Se corre?</th><th class="r">Personal</th><th class="r">Gastos</th><th>Extra de esta fecha €</th><th class="r">Inyección</th><th>Nota</th><th></th></tr></thead><tbody>${fecRows}
+    <tr class="tot"><td colspan="3">Total carreras (${c.nFec} fechas)</td><td class="r v">${eur(sum(c.fec.map(x=>x.per)))}</td><td class="r v">${eur(sum(c.fec.map(x=>x.gas)))}</td><td class="r v">${eur(sum(c.fec.map(x=>x.extra)))}</td><td class="r v">${eur(c.carrerasTot)}</td><td colspan="2"></td></tr></tbody></table></div>
+    <div class="row2" style="margin-top:10px">${add('fec','+ Agregar fecha')}</div>
+    <p class="note">Calendario 2027 de FIM MotoJunior: 7 fechas. En 2026 la Moto4 European Cup corrió en todas: confirma que en 2027 sea igual. Las fechas exactas todavía no se publican: los meses son estimados, corrígelos cuando salgan. Cuenta fechas (fines de semana), no carreras.</p></div>
+   <div class="sec"><h2>5 · Ingresos (opcional)</h2>
+    <div class="tw"><table><thead><tr><th>Ingreso</th><th>Monto €</th><th>Mes</th><th>Nota</th><th></th></tr></thead><tbody>${ingRows||'<tr><td colspan="5" class="note">Sin ingresos. Si los agregas (pilotos, sponsors), el flujo muestra cuánto falta poner cada mes.</td></tr>'}
+    <tr class="tot"><td>Total ingresos</td><td class="r v">${eur(c.ingTot)}</td><td colspan="3"></td></tr></tbody></table></div>
+    <div class="row2" style="margin-top:10px">${add('ing','+ Agregar ingreso')}</div></div>
+   <div class="sec"><h2>6 · Flujo mes a mes</h2>
+    <div class="tw"><table><thead><tr><th>Mes</th><th class="r">Inversión</th><th class="r">Carreras</th><th class="r">Mensuales</th><th class="r">Ingresos</th><th class="r">Neto del mes</th><th class="r">Acumulado</th></tr></thead><tbody>${fluRows||'<tr><td colspan="7" class="note">Sin movimientos todavía.</td></tr>'}
+    <tr class="tot"><td>Total</td><td class="r v">${eur(tot('inv'))}</td><td class="r v">${eur(tot('car'))}</td><td class="r v">${eur(tot('sue'))}</td><td class="r v">${eur(tot('ing'))}</td><td class="r v ${c.neto<-0.5?'neg':''}">${eur(c.neto)}</td><td></td></tr></tbody></table></div>
+    <p class="note">${c.minMes>=0?`Lo más bajo del acumulado: <b>${eur(c.minAcu)}</b> en ${esc(TJ_MESES[c.minMes][1])}. Es lo que hay que tener disponible para cubrir la temporada.`:'El acumulado no queda negativo.'} Valores sin IVA: la caja real necesita además el IVA mientras no se recupere. ${c.cuadra?'<span class="pill good">✔ Los meses suman el total</span>':'<span class="pill crit">▲ Los meses no suman el total</span>'}</p></div></div>` }
+/* al abrir o recibir datos: la planilla se sana (sin reescribir nada si ya está bien: el orden de las claves no cuenta) */
+const tjEst=o=>JSON.stringify(o,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.keys(v).sort().reduce((a,x)=>(a[x]=v[x],a),{}):v);
+function tjMigrar(){ const it=S.items.find(x=>x&&x.id===TJ_ID); if(!it||!it.tj||typeof it.tj!=='object'||Array.isArray(it.tj)) return;
+  const n=tjNorm(it.tj); if(tjEst(n)!==tjEst(it.tj)) it.tj=n;
+  if(it.archivado!==true) it.archivado=true; if(it.cad!=='tj') it.cad='tj'; if(it.tipo!=='gasto') it.tipo='gasto'; if(+it.unit!==0) it.unit=0; if(+it.qty!==0) it.qty=0;
+  ['kind','sc','conf','cargable','pct','ocultoEq'].forEach(k=>{ if(k in it) delete it[k] }) }
+/* reglas al escribir en la planilla (las llama el manejador general de cambios) */
+function tjSanear(path,o,k,prev){ const it=tjIt(); if(!it) return;
+  if(k==='mes') o[k]=Math.max(0,Math.min(12,Math.round(+o[k]||0)));
+  else if(k==='desde'||k==='hasta'){ o[k]=Math.max(1,Math.min(12,Math.round(+o[k]||1))); if(+o.desde>+o.hasta){ if(k==='desde') o.hasta=o.desde; else o.desde=o.hasta } }
+  else if(k==='motos'){ const v=Math.round(+o[k]); o[k]=v>=0&&v<=50?v:(prev>=0?prev:0) }
+  else if(k==='viajeros'){ const v=Math.round(+o[k]); o[k]=v>=0&&v<=200?v:(prev>=0?prev:0) }
+  else if(['qty','unit','extra'].includes(k)){ const v=tjNum(o[k]); o[k]=(v>=0&&v<=(k==='qty'?1e6:1e9))?Math.round(v*100)/100:(+prev>=0?+prev:0); if(!(v>=0)) liveSay('No se entendió el número: se dejó el anterior.') }
+  else if(k==='nombre'||k==='pn') o[k]=String(o[k]||'').replace(/[\u0000-\u001f\u007f]+/g,' ').slice(0,k==='pn'?40:80);
+  else if(k==='nota') o[k]=String(o[k]||'').replace(/[\u0000-\u001f\u007f]+/g,' ').slice(0,200);
+  else if(k==='modo'){ const lista=(/\.tj\.(inv|per|car)\./.exec(path)||[])[1]; const ok=lista?TJ_MODOS[lista].map(m=>m[0]):[]; if(o.modo==='rep'||prev==='rep') o.modo=prev; else if(!ok.includes(o.modo)) o.modo=prev }
+  else if(k==='pago'){ if(o.pago!=='mes'&&o.pago!=='carrera') o.pago=prev==='mes'?'mes':'carrera' }
+  else if(k==='corre') o.corre=o.corre===true }
+/* ---- lector de la cotización: Excel (.xlsx) sin librerías externas, o texto pegado / CSV ---- */
+async function tjZip(buf){ const d=new DataView(buf), u8=new Uint8Array(buf); let e=-1; const TOPE=30e6;
+  for(let i=buf.byteLength-22;i>=Math.max(0,buf.byteLength-66000);i--){ if(d.getUint32(i,true)===0x06054b50){ e=i; break } }
+  if(e<0) throw new Error('no es un archivo Excel (.xlsx)');
+  const n=d.getUint16(e+10,true); let p=d.getUint32(e+16,true); const ent=[]; const dec=new TextDecoder();
+  for(let k=0;k<n&&k<2000;k++){ if(d.getUint32(p,true)!==0x02014b50) break; const met=d.getUint16(p+10,true), cs=d.getUint32(p+20,true), nl=d.getUint16(p+28,true), xl=d.getUint16(p+30,true), cl=d.getUint16(p+32,true), lo=d.getUint32(p+42,true);
+    const name=dec.decode(u8.subarray(p+46,p+46+nl)); p+=46+nl+xl+cl; const m=/^xl\/worksheets\/sheet(\d+)\.xml$/.exec(name);
+    if(name==='xl/sharedStrings.xml'||m) ent.push({name,met,cs,lo,hoja:m?+m[1]:0}) }
+  const hojas=ent.filter(x=>x.hoja).sort((a,b)=>a.hoja-b.hoja); const usar=ent.filter(x=>!x.hoja).concat(hojas.slice(0,1)); /* solo la primera hoja */
+  const out={}; let total=0;
+  for(const x of usar){ const ln=d.getUint16(x.lo+26,true), le=d.getUint16(x.lo+28,true); const raw=u8.subarray(x.lo+30+ln+le,x.lo+30+ln+le+x.cs);
+    if(x.met===0){ total+=raw.length; if(total>TOPE) throw new Error('el Excel es demasiado grande'); out[x.name]=dec.decode(raw) }
+    else if(x.met===8){ const rd=new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader(); const partes=[];
+      for(;;){ const {done,value}=await rd.read(); if(done) break; total+=value.length; if(total>TOPE){ try{ rd.cancel() }catch(z){} throw new Error('el Excel es demasiado grande') } partes.push(value) }
+      const td=new TextDecoder(); out[x.name]=partes.map((v,i)=>td.decode(v,{stream:i<partes.length-1})).join('') } }
+  return out }
+async function tjLeerXlsx(buf){ const f=await tjZip(buf); const xml=s=>new DOMParser().parseFromString(s,'application/xml');
+  const ss=f['xl/sharedStrings.xml']?[...xml(f['xl/sharedStrings.xml']).getElementsByTagName('si')].map(si=>[...si.getElementsByTagName('t')].map(t=>t.textContent).join('')):[];
+  const hoja=Object.keys(f).filter(k=>/worksheets/.test(k)).sort((a,b)=>(+a.match(/\d+/)[0])-(+b.match(/\d+/)[0]))[0]; if(!hoja) throw new Error('el Excel no trae hojas');
+  const col=r=>{ const m=/^([A-Z]+)/.exec(r||''); let n=0; if(m) for(const ch of m[1]) n=n*26+ch.charCodeAt(0)-64; return n-1 };
+  return [...xml(f[hoja]).getElementsByTagName('row')].map(row=>{ const a=[]; [...row.getElementsByTagName('c')].forEach(c=>{ const i=col(c.getAttribute('r')); if(i<0||i>40) return; const t=c.getAttribute('t'); const v=c.getElementsByTagName('v')[0];
+    a[i]=t==='s'?(ss[+(v&&v.textContent)]||''):t==='inlineStr'?[...c.getElementsByTagName('t')].map(x=>x.textContent).join(''):t==='str'||t==='b'||t==='e'?(v?v.textContent:''):(v&&v.textContent!==''&&isFinite(+v.textContent)?+v.textContent:(v?v.textContent:'')) }); return [...a].map(x=>x==null?'':x) }) }
+/* número escrito a la chilena o en formato de máquina: «12.500» y «12,500» = 12500 (miles), «53,82» y «53.82» = 53,82, «1.234,56» = 1234,56; lo que no se entiende da NaN (no se inventa un número) */
+function tjNum(s){ if(typeof s==='number') return s; s=String(s==null?'':s).replace(/[€\s\u00a0]/g,''); if(!s||!/^\d[\d.,]*$/.test(s)) return NaN; const co=s.includes(','), pu=s.includes('.');
+  if(co&&pu){ const dec=s.lastIndexOf(',')>s.lastIndexOf('.')?',':'.'; s=s.split(dec===','?'.':',').join(''); if(s.split(dec).length>2) return NaN; s=s.replace(dec,'.') }
+  else if(co||pu){ const sep=co?',':'.'; const pt=s.split(sep); if(pt.slice(1).some(x=>!x)) return NaN;
+    if(pt.length>2){ if(pt[0].length<=3&&pt.slice(1).every(x=>x.length===3)) s=pt.join(''); else return NaN }
+    else if(pt[1].length===3&&pt[0].length<=3&&pt[0]!=='0') s=pt.join(''); else s=pt.join('.') }
+  return +s }
+/* de filas (Excel o pegado) a piezas: busca los títulos; si no hay, usa el orden parte · descripción · cantidad · precio */
+function tjFilas(rows){ let h=-1, ix={pn:0,nombre:1,qty:2,unit:3}, aviso='';
+  for(let i=0;i<Math.min(rows.length,15);i++){ const r=rows[i].map(x=>String(x).toLowerCase()); const f=re=>r.findIndex(x=>re.test(x));
+    const a=f(/parte|part\b|part\.|ref/), b=f(/descrip/), q=f(/cant|qty/);
+    const precio=r.map((x,k)=>({x,k})).filter(o=>/pvp|precio|price/.test(o.x));
+    const pu=(precio.find(o=>/unit/.test(o.x)&&!/c\/\s*iva|con iva/.test(o.x))||precio.find(o=>!/total|importe/.test(o.x))||precio[0]||{k:-1});
+    if(q>=0&&pu.k>=0&&(a>=0||b>=0)){ h=i; ix={pn:a,nombre:b,qty:q,unit:pu.k}; if(/total|importe|c\/\s*iva|con iva/.test(pu.x)) aviso='la columna de precio dice «'+String(rows[i][pu.k]).slice(0,40)+'»: revisa que sea el precio unitario sin IVA'; break } }
+  const out=[]; let malas=0, totales=0;
+  rows.slice(h+1).forEach(r=>{ if(!r||!r.some(x=>String(x).trim())) return;
+    const txt=(String(ix.pn>=0?r[ix.pn]||'':'')+' '+String(ix.nombre>=0?r[ix.nombre]||'':'')).trim().toLowerCase();
+    if(/^(sub\s*)?total|^iva\b|^descuento|^dto\b/.test(txt.replace(/^\S+\s+/,''))||/^(sub\s*)?total|^iva\b|^descuento|^dto\b/.test(txt)){ totales++; return }
+    const q=tjNum(r[ix.qty]), u=tjNum(r[ix.unit]);
+    if(!(q>=0&&q<=1e6)||!(u>=0&&u<=1e9)){ malas++; return }
+    out.push({id:uid('t'),pn:String(ix.pn>=0?r[ix.pn]||'':'').trim().slice(0,40),nombre:String(ix.nombre>=0?r[ix.nombre]||'':'').trim().replace(/[\u0000-\u001f\u007f]+/g,' ').slice(0,80),qty:Math.round(q*100)/100,unit:Math.round(u*100)/100}) });
+  return {rows:out.slice(0,TJ_MAX.rep),malas,totales,aviso,sobran:Math.max(0,out.length-TJ_MAX.rep)} }
+function tjPendiente(r,origen){ TJ_MSG=''; if(!r.rows.length){ TJ_PEND=null; TJ_MSG='No se encontraron piezas (hacen falta las columnas cantidad y precio).'; render(); return }
+  TJ_PEND={rows:r.rows,origen:origen+(r.malas?` (se saltaron ${r.malas} filas sin cantidad o precio válidos)`:'')+(r.totales?` (se saltaron ${r.totales} filas de total, IVA o descuento)`:'')+(r.sobran?` (sobran ${r.sobran}: máximo ${TJ_MAX.rep})`:'')+(r.aviso?' · ATENCIÓN: '+r.aviso:'')}; S.ui.tjRep=true; render() }
+document.addEventListener('change',async e=>{ const t=e.target; if(!t||t.id!=='tjfile'||!t.files||!t.files[0]) return; const file=t.files[0]; t.value='';
+  try{ if(file.size>5e6) throw new Error('el archivo pesa más de 5 MB'); let rows;
+    if(/\.xlsx$/i.test(file.name)) rows=await tjLeerXlsx(await file.arrayBuffer());
+    else rows=String(await file.text()).split(/\r?\n/).map(l=>l.split(/\t|;/).length>1?l.split(/\t|;/):l.split(','));
+    tjPendiente(tjFilas(rows),'Archivo '+String(file.name).slice(0,60)); S.ui.tjArch=String(file.name).slice(0,80) }
+  catch(err){ TJ_PEND=null; TJ_MSG='No se pudo leer el archivo: '+String(err&&err.message||err).slice(0,120); render() } });
+function tjCsv(){ const it=tjIt(); if(!it) return; const t=it.tj, c=tjCalc(t); const n=v=>String(Math.round((+v||0)*100)/100).replace('.',','); const q=s=>{ let x=String(s==null?'':s); if(/^[=+\-@\t\r]/.test(x)) x="'"+x; return '"'+x.replace(/"/g,'""')+'"' }; /* un texto que empieza con = + - @ no se ejecuta como fórmula al abrir en Excel */
+  const L=[]; const fila=a=>L.push(a.join(';'));
+  fila([q('Team Junior Latin America 2027 · euros sin IVA'),q('Motos'),n(t.motos),q('Personal'),n(c.personas)]);
+  fila([q('Inversión inicial'),n(c.invTot)]); fila([q('Inyección por carrera'),n(c.porCarrera)]); fila([q('Carreras de la temporada'),n(c.carrerasTot)]); fila([q('Mensuales (sueldos y gastos)'),n(c.mensualTot)]); fila([q('Total temporada'),n(c.total)]); fila([q('Lo más bajo del acumulado'),n(c.minAcu)]); L.push('');
+  fila([q('INVERSIÓN INICIAL'),q('Cantidad'),q('Valor unitario'),q('Total'),q('Mes')]); c.inv.forEach(x=>fila([q(x.L.nombre),n(x.q),n(x.u),n(x.tot),q(TJ_MESES[x.L.mes][1])])); fila([q('Total'),'','',n(c.invTot)]); L.push('');
+  fila([q('PERSONAL'),q('Personas'),q('Pago'),q('Valor por persona'),q('Total por carrera o mes')]); c.per.forEach(x=>fila([q(x.L.nombre),n(x.q),q(x.L.pago==='mes'?'mensual':'por carrera'),n(x.L.unit),n(x.tot)])); L.push('');
+  fila([q('GASTOS'),q('Cantidad'),q('Pago'),q('Valor'),q('Por carrera o mes')]); c.car.forEach(x=>fila([q(x.L.nombre),n(x.q),q(x.L.pago==='mes'?'mensual':'por carrera'),n(x.L.unit),n(x.tot)])); L.push('');
+  fila([q('CALENDARIO'),q('Mes'),q('Se corre'),q('Personal'),q('Gastos'),q('Extra'),q('Inyección')]); c.fec.forEach(x=>fila([q(x.f.nombre),q(TJ_MESES[x.f.mes][1]),q(x.f.corre?'sí':'no'),n(x.per),n(x.gas),n(x.extra),n(x.tot)])); L.push('');
+  fila([q('FLUJO'),q('Inversión'),q('Carreras'),q('Mensuales'),q('Ingresos'),q('Neto'),q('Acumulado')]); c.M.forEach((x,i)=>fila([q(TJ_MESES[i][1]),n(x.inv),n(x.car),n(x.sue),n(x.ing),n(x.neto),n(x.acu)])); L.push('');
+  fila([q('REPUESTOS'),q('N.º de parte'),q('Cantidad'),q('Precio'),q('Total')]); t.rep.forEach(r=>fila([q(r.nombre),q(r.pn),n(r.qty),n(r.unit),n(r.qty*r.unit)])); fila([q('Total repuestos'),'','','',n(c.repTot)]);
+  try{ const blob=new Blob(['\ufeff'+L.join('\r\n')],{type:'text/csv;charset=utf-8'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='Team-Junior-2027.csv'; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove() },1000) }catch(e){} }
+Object.assign(ACT,{
+  tjCrear(){ if(tjIt()) return; S.ui.tjMsg=''; if(S.items.some(x=>x&&x.id===TJ_ID)){ S.ui.tjMsg='Ya existe una línea con el nombre interno de esta planilla. Avísale a Claude.'; render(); return }
+    if(S.items.length+1>ITEMS_MAX){ S.ui.tjMsg='Se llegó al máximo de líneas que guarda el servidor. Avísale a Claude.'; render(); return }
+    if(!tjCabe(4000)){ S.ui.tjMsg='No queda espacio en el servidor para la planilla. Avísale a Claude.'; render(); return }
+    S.items.push({id:TJ_ID,tipo:'gasto',cad:'tj',archivado:true,grupo:'Team Junior',nombre:'Team Junior 2027 (planilla aparte, no suma aquí)',moneda:'EUR',unit:0,qty:0,mult:'1',tj:tjNuevo()}); save(); render() },
+  tjAdd(b){ const it=tjIt(); const k=b.dataset.v; if(!it||!TJ_MAX[k]) return; const a=it.tj[k]; if(a.length>=TJ_MAX[k]){ TJ_MSG='Máximo '+TJ_MAX[k]+' líneas en esta tabla.'; render(); return } if(!tjCabe(400)){ TJ_MSG='Se llegó al tamaño máximo que guarda el servidor. Avísale a Claude.'; render(); return } TJ_MSG='';
+    const base={id:uid('t'),nombre:'',nota:''};
+    const nuevo={inv:{modo:'fija',qty:1,unit:0,mes:3},per:{modo:'fija',qty:1,pago:'carrera',unit:0},car:{modo:'fija',qty:1,pago:'carrera',unit:0},fec:{mes:0,corre:true,extra:0},ing:{unit:0,mes:0},rep:{pn:'',qty:1,unit:0}}[k];
+    if(k==='fec'){ const ult=a[a.length-1]; nuevo.mes=ult?ult.mes:5 }
+    if(k==='rep'){ S.ui.tjRep=true; S.ui.tjBus='' }
+    a.push(Object.assign(base,nuevo)); if(k==='rep') delete a[a.length-1].nota; save(); render();
+    setTimeout(()=>{ try{ const ins=document.querySelectorAll('#view [data-path^="items.'+TJ_ID+'.tj.'+k+'."][data-path$=".nombre"]'); const i=ins[ins.length-1]; if(i) i.focus() }catch(e){} },30) },
+  tjDel(b){ const it=tjIt(); const k=b.dataset.v, id=b.dataset.id; if(!it||!TJ_MAX[k]||!Array.isArray(it.tj[k])) return; const a=it.tj[k]; const L=a.find(x=>x.id===id); if(!L||L.modo==='rep') return;
+    const vacia=!(+L.unit>0)&&!(+L.extra>0)&&!String(L.nombre||'').trim();
+    const borrar=()=>{ const i=a.findIndex(x=>x.id===id); if(i>=0){ a.splice(i,1); save(); render() } };
+    if(vacia) borrar(); else armed(b,borrar,'¿Borrar?') },
+  tjRepVer(){ S.ui.tjRep=!S.ui.tjRep; render() },
+  tjPegarVer(){ S.ui.tjPegar=!S.ui.tjPegar; TJ_MSG=''; render() },
+  tjPegarLeer(){ const ta=document.getElementById('tjpaste'); const txt=ta?String(ta.value||''):''; if(!txt.trim()){ TJ_MSG='Pega primero las filas copiadas de Excel.'; render(); return }
+    const rows=txt.split(/\r?\n/).map(l=>l.split('\t').length>1?l.split('\t'):l.split(';')); S.ui.tjPegar=false; S.ui.tjArch='Pegado desde Excel'; tjPendiente(tjFilas(rows),'Lo pegado') },
+  tjImpOk(){ const it=tjIt(); if(!it||!TJ_PEND) return; if(!tjCabe(JSON.stringify(TJ_PEND.rows).length-JSON.stringify(it.tj.rep).length)){ TJ_MSG='La lista es demasiado grande para lo que guarda el servidor. Avísale a Claude.'; render(); return } it.tj.rep=TJ_PEND.rows; it.tj.imp={archivo:String(S.ui.tjArch||'').slice(0,80),fecha:todayStr(),n:TJ_PEND.rows.length,total:Math.round(sum(TJ_PEND.rows.map(r=>r.qty*r.unit))*100)/100};
+    TJ_PEND=null; TJ_MSG=''; S.ui.tjBus=''; save(); render(); liveSay('Lista de repuestos cargada.') },
+  tjImpCancel(){ TJ_PEND=null; TJ_MSG=''; render() },
+  tjCsv(){ tjCsv() }
+});
+
+
 let PEND_IMP=null, PEND_MSG='';
 document.addEventListener('change',e=>{ const t=e.target; if(!t||t.id!=='datfile'||!t.files[0]) return;
   const r=new FileReader(); r.onload=()=>{ try{ const o=JSON.parse(r.result); if(!validState(o)) throw 0; PEND_IMP=o; t.value=''; PEND_MSG='Archivo leído ('+((o.pilotos||[]).length)+' pilotos). Importarlo <b>REEMPLAZA todo lo que ves</b> (pilotos, pagos, bajas y aplazos); si el archivo es antiguo, se deshacen los cambios posteriores a su fecha. '+(S.est&&S.est.on?'<b>Como los datos son compartidos, el reemplazo lo verán todos</b> (podrás volver atrás desde el Historial). ':'')+'<button class="btn danger" data-act="impConfirmar">Reemplazar todo con este archivo</button>'; const m=$('#datmsg'); if(m) m.innerHTML=PEND_MSG }catch(err){ PEND_IMP=null; PEND_MSG=''; const m=$('#datmsg'); if(m) m.textContent='El archivo no es una exportación válida de este módulo.' } }; r.readAsText(t.files[0]); });
@@ -1751,6 +2004,7 @@ function migrate(){
     if(!c) S.ui.aplazo=null; else { F.base=F.base==='hoy'?'hoy':'venc'; F.dias=Math.max(-1000,Math.min(1000,Math.round(numOr(F.dias,0)))); F.fecha=realDate(String(F.fecha||''))?String(F.fecha):''; F.motivo=String(F.motivo==null?'':F.motivo).replace(/[\u0000-\u001f\u007f]+/g,' ').slice(0,120) }
     const R=S.ui.aplazoRes; if(!(R&&typeof R==='object'&&S.pilotos.some(x=>x.id===R.pid&&(x.cuotas||[]).some(z=>z.id===R.cid&&aplazosDe(z).length)))) S.ui.aplazoRes=null;
     if(!['','es','pt','en'].includes(S.ui.aplLang)) S.ui.aplLang='' }
+  tjMigrar(); /* ronda 18 · Team Junior */
 }
 /* Arma lo que se envía al servidor. `probs` = avisos para revisar; `bloqueo` = impide enviar. */
 function srvBuild(){
