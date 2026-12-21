@@ -373,6 +373,50 @@ return L.some(function(o){
  return NUMERO_UNICO_POR_FECHA || c===(campeonatoSel||"");
 });
 }
+// ── Regla por grupo de pista (Antonio, 21-dic-2026; claude/Regla-numeros-por-grupo-de-pista-CAV-2027) ──
+// Las categorías que corren juntas forman un grupo: dentro del grupo un número no se repite.
+// Si dos pilotos del mismo grupo tienen el mismo número, lo conserva el de la categoría mayor.
+// Cada grupo va de mayor a menor. Entre grupos distintos el número sí se puede repetir. Solo cuenta el CAV.
+const GRUPOS_PISTA=[
+["SBK Pro","SBK Experto"],
+["SBK Promocional","SBK Senior","SBK Amateur"],
+["600 SSP","Sportbike"],
+["GP3 Experto","GP3 Promocional","GP3 Amateur"]];
+function grupoDe(cat){for(var i=0;i<GRUPOS_PISTA.length;i++){var j=GRUPOS_PISTA[i].indexOf(cat);if(j>-1)return {cats:GRUPOS_PISTA[i],rango:j};}return null;}
+// ¿Otro piloto tiene (ranking 2026) o usó (inscripciones CAV) este número en la categoría oc?
+// Con mi_doc verificado se usa el documento: si todo uso de ese número en oc es de este documento, es él.
+function otroDuenoEn(oc,num){
+var me=nombreNorm(), R=activeRanking()[oc]||{}, L=(OWNERS[oc]||{})[num]||[];
+var esTxt=function(a){return Array.isArray(a)&&a.every(function(x){return typeof x==="string";});};
+var ver=!!(MI&&!MI.sinVerificar&&esTxt(MI.uso_numero_cats)&&esTxt(MI.otro_numero_cats)&&MI.otro_numero_cats_trunc!==true);
+if(ver&&MI.uso_numero_cats.indexOf(oc)>-1&&MI.otro_numero_cats.indexOf(oc)<0) return false; // solo él lo usó ahí
+var rank=false; for(var k in R){ if(R[k]===num && !coincideRanking(k,me)) rank=true; }
+// Historial: igual que yaLoUso, solo el nombre EXACTO de 2+ palabras cuenta como el mismo piloto (auditor 2).
+var hist=L.some(function(o){return o.nom&&!(o.nom===me&&me.split(" ").length>=2);});
+if(ver&&MI.otro_numero_cats.indexOf(oc)<0) hist=false;   // el servidor no ve a otro documento ahí
+return rank||hist;
+}
+// ¿Otro piloto ya reservó este número para 2027 en la categoría oc? (se descuentan las reservas propias)
+function reservaOtroEn(oc,num){
+var L=((RESERVA_FECHA[oc]||{})[num]||[]).length;
+((MI&&MI.inscritos)||[]).forEach(function(m){ if((m.categoria||"")===oc&&parseInt(m.numero,10)===num) L--; });
+return L>0;
+}
+// Devuelve el mensaje de error del grupo o null. "suyo": el número es suyo en su categoría (ranking o historial).
+function choqueGrupo(cat,num,suyo){
+var g=grupoDe(cat); if(!g) return null;
+for(var i=0;i<g.cats.length;i++){
+ var oc=g.cats[i]; if(oc===cat) continue;
+ var mayor=(i<g.rango); // oc es categoría mayor que la suya
+ if(reservaOtroEn(oc,num) && !(suyo && !mayor))
+  return "El N° "+num+" ya está reservado para 2027 por un piloto de "+oc+", que corre en pista junto con "+cat+". Elige otro número. Si crees que es un error, escríbenos por WhatsApp"+linkWa()+".";
+ if(otroDuenoEn(oc,num)){
+  if(mayor) return "El N° "+num+" lo conserva el piloto de "+oc+": corre en pista junto con "+cat+" y es la categoría mayor. Elige otro número. Si crees que es un error, escríbenos por WhatsApp"+linkWa()+".";
+  if(!suyo) return "El N° "+num+" ya lo usa un piloto de "+oc+", que corre en pista junto con "+cat+". Elige otro número. Si crees que es un error, escríbenos por WhatsApp"+linkWa()+".";
+ }
+}
+return null;
+}
 function autofillNumero(){
 var cat=val("categoria"); if(!cat) return;
 var r=activeRanking()[cat]||{}, nm=nombreNorm();
@@ -545,6 +589,7 @@ if(!/^\d+$/.test(numStr)){ msg="Solo números"; }
 else if(num<=10 && !suyo){ msg="Del 0 al 10 están reservados"; }
 else if(reservadoPorOtro(cat,num)){ msg="El N° "+num+" ya fue reservado para la temporada 2027 por otro piloto de "+cat+". Si es tu número, escríbenos por WhatsApp"+linkWa()+"."; }
 else if((TAKEN[cat]||new Set()).has(num) && !suyo && !yaLoUso(cat,num)){ msg="El N° "+num+" ya está tomado en "+cat+(MI&&MI.sinVerificar?". Si es tu número, escríbenos por WhatsApp"+linkWa()+".":""); }
+else { msg=choqueGrupo(cat,num,suyo||yaLoUso(cat,num)); } // regla por grupo de pista (21-dic-2026)
 if(msg){ eNum.textContent=msg; setErr("numero",true); ok=false; }
 }
 }else if(n===3){
