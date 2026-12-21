@@ -246,6 +246,8 @@ const SEED=[{"id": "e0", "date": "2026-01-20", "cat": "LATC", "txt": "Viaje Bras
    Formato: [categoría, inicio, fin, nombre, lugar, país ISO, marcas, nota]
    marcas: p = provisorio · u = por confirmar */
 const REF_VERIF="25-09-2026";
+const REF_VERIF_ANIO={2027:"21-12-2026"}; // 2027: WorldSBK cargado y otros campeonatos quitados el 21-12-2026
+function refVerif(y){return REF_VERIF_ANIO[y]||REF_VERIF;}
 const REF_CATS=[
  {"name":"MOTOJUNIOR","color":"#364FC7","desc":"FIM MotoJunior · Moto3 Junior, Moto2 EU, Stock EU y Moto4 European Cup"},
  {"name":"ROOKIES","color":"#0B7285","desc":"Red Bull MotoGP Rookies Cup"},
@@ -311,8 +313,19 @@ const REF_RAW=[
  ["WSBK","2026-09-25","2026-09-27","WorldSBK Italia","Cremona","IT","",""],
  ["WSBK","2026-10-09","2026-10-11","WorldSBK Estoril","Estoril","PT","",""],
  ["WSBK","2026-10-16","2026-10-18","WorldSBK España","Jerez","ES","",""],
- // ---- WorldSBK 2027 (calendario aún no publicado; solo la 1ª fecha tiene día) ----
- ["WSBK","2027-02-19","2027-02-21","WorldSBK Australia","Phillip Island","AU","p","Única fecha 2027 confirmada. El resto del calendario aún no se publica."],
+ // ---- WorldSBK 2027 (provisorio, publicado el 01-10-2026) ----
+ ["WSBK","2027-02-19","2027-02-21","WorldSBK Australia","Phillip Island","AU","p","Última visita a Phillip Island."],
+ ["WSBK","2027-03-19","2027-03-21","WorldSBK Portugal","Portimão","PT","p",""],
+ ["WSBK","2027-04-02","2027-04-04","WorldSBK España","Valencia (Cheste)","ES","p","Vuelve Valencia; Jerez no está en 2027 por obras."],
+ ["WSBK","2027-04-16","2027-04-18","WorldSBK Países Bajos","Assen","NL","p",""],
+ ["WSBK","2027-05-21","2027-05-23","WorldSBK Aragón","MotorLand Aragón (Alcañiz)","ES","p",""],
+ ["WSBK","2027-06-04","2027-06-06","WorldSBK Chequia","Most","CZ","p",""],
+ ["WSBK","2027-06-18","2027-06-20","WorldSBK Emilia-Romaña","Misano","IT","p",""],
+ ["WSBK","2027-07-09","2027-07-11","WorldSBK Reino Unido","Donington Park","GB","p",""],
+ ["WSBK","2027-09-03","2027-09-05","WorldSBK Francia","Magny-Cours","FR","p",""],
+ ["WSBK","2027-09-24","2027-09-26","WorldSBK Italia","Cremona","IT","p",""],
+ ["WSBK","2027-10-15","2027-10-17","WorldSBK Estoril","Estoril","PT","p",""],
+ ["WSBK","2027-10-29","2027-10-31","WorldSBK China (final)","Shanghái","CN","p","Primera fecha de WorldSBK en China."],
  // ---- FIM MotoJunior 2026 (oficial; la Moto4 European Cup corre en las 7 fechas) ----
  ["MOTOJUNIOR","2026-05-22","2026-05-24","FIM MotoJunior · Barcelona","Montmeló","ES","",""],
  ["MOTOJUNIOR","2026-06-12","2026-06-14","FIM MotoJunior · Estoril","Estoril","PT","",""],
@@ -358,13 +371,6 @@ const REF_RAW=[
  ["CIV","2026-07-24","2026-07-26","CIV · Misano Racing Night","Misano","IT","",""],
  ["CIV","2026-09-18","2026-09-20","CIV · Cremona","Cremona","IT","",""],
  ["CIV","2026-10-09","2026-10-11","CIV · Vallelunga (final)","Vallelunga (Roma)","IT","","Adelantada: antes era 24–25 de octubre."],
- // ---- CIV 2027 (oficial, publicado 23-09-2026) ----
- ["CIV","2027-04-23","2027-04-25","CIV · Misano","Misano","IT","",""],
- ["CIV","2027-05-07","2027-05-09","CIV · Mugello","Mugello","IT","",""],
- ["CIV","2027-06-11","2027-06-13","CIV · Cremona","Cremona","IT","",""],
- ["CIV","2027-07-23","2027-07-25","CIV · Misano Racing Night","Misano","IT","",""],
- ["CIV","2027-09-03","2027-09-05","CIV · Imola","Imola","IT","",""],
- ["CIV","2027-10-08","2027-10-10","CIV · Vallelunga (final)","Vallelunga (Roma)","IT","",""],
  // ---- Moto1000GP 2026 (oficial) ----
  ["MOTO1000GP","2026-04-10","2026-04-12","Moto1000GP · Interlagos","São Paulo (Interlagos)","BR","",""],
  ["MOTO1000GP","2026-05-22","2026-05-24","Moto1000GP · Goiânia","Goiânia","BR","",""],
@@ -395,13 +401,8 @@ const REF_STATUS={
   ["MOTO1000GP","Oficial. La 7ª fecha pasó de Cuiabá a Cascavel (6–8 nov)."],
   ["SBK BRASIL","Parcial: el organizador anuncia 10 fechas pero solo publicó 6, avisa que pueden cambiar y la 6ª aún no tiene circuito."]],
  2027:[["MOTOGP","Provisorio, publicado el 25-09-2026. Buenos Aires y Adelaide sujetos a homologación; Austin sujeto a contrato."],
-  ["WSBK","Aún no publicado. Solo está confirmada Phillip Island (19–21 feb)."],
-  ["CIV","Oficial, publicado el 23-09-2026."],
-  ["MOTOJUNIOR","Aún no publicado (el de 2026 salió el 18-09-2025)."],
-  ["ROOKIES","Aún no publicado (se espera para mediados de octubre)."],
-  ["MOTO4 CUPS","Aún no publicado."],
-  ["MOTO1000GP","Aún no publicado. Cuiabá está previsto desde 2027 si completa las obras."],
-  ["SBK BRASIL","Aún no publicado."]]};
+  ["WSBK","Provisorio, publicado el 01-10-2026: 12 fechas, de Phillip Island (19–21 feb) a Shanghái (29–31 oct). Cargado el 21-12-2026."],
+  ["MOTO1000GP","Aún no publicado (revisado el 21-12-2026)."]]};
 const REF_IDS=new Set(REF_EVENTS.map(e=>e.id));
 const REF_DESC={MOTOGP:'MotoGP · Mundial de Velocidad (Moto2 y Moto3 corren el mismo fin de semana)',WSBK:'WorldSBK · Mundial de Superbike (con WorldSSP y WorldSPB)',CIV:'CIV · Campionato Italiano Velocità',MOTO1000GP:'Moto1000GP · Campeonato brasileño'};
 // Estas categorías de referencia no se agregan a CATS (MOTOJUNIOR sí está en CATS desde el 01-10-2026,
@@ -456,9 +457,13 @@ let events=[];const state={view:'agenda',off:new Set(),year:2026};
 // 6-ago-2026). Los ids del SEED son e0..e50; las altas nuevas usan e+timestamp (13 dígitos),
 // así que una lápida sobre un id viejo jamás bloquea un alta futura.
 const STORE_DEL="gp3_cal_del_v2";
-function loadTomb(){try{return new Set(JSON.parse(localStorage.getItem(STORE_DEL)||'[]'));}catch(e){return new Set();}}
+// Borrados fijos (21-12-2026, pedido de Antonio): fechas 2027 viejas del CAV (calendario provisorio anterior) y
+// 3 rondas viejas de la Moto4 Latin Cup. Están en el código para que ningún teléfono o computador con una copia
+// guardada las vuelva a subir al servidor.
+const BORRADOS_FIJOS=new Set(["e1784112205677","e1784112490839","e1784112549033","e1784112787666","e1784113016411","e1784113211889","e1784113291133","e1784113749904","e1784113808547","e1784113909019"]);
+function loadTomb(){let a=[];try{a=JSON.parse(localStorage.getItem(STORE_DEL)||'[]');}catch(e){}return new Set((Array.isArray(a)?a:[]).concat([...BORRADOS_FIJOS]));}
 function addTomb(id){try{const s=loadTomb();s.add(id);localStorage.setItem(STORE_DEL,JSON.stringify([...s]));}catch(e){}}
-function load(){try{const s=localStorage.getItem(STORE);events=s?JSON.parse(s):JSON.parse(JSON.stringify(SEED));}catch(e){events=JSON.parse(JSON.stringify(SEED));}}
+function load(){try{const s=localStorage.getItem(STORE);events=s?JSON.parse(s):JSON.parse(JSON.stringify(SEED));}catch(e){events=JSON.parse(JSON.stringify(SEED));}events=(events||[]).filter(e=>!(e&&BORRADOS_FIJOS.has(e.id)));}
 function save(){try{localStorage.setItem(STORE,JSON.stringify(events));}catch(e){}pushSheet();}
 function withDM(e){const d=new Date(e.date+'T00:00:00');return{...e,m:d.getMonth()+1,d:d.getDate(),we:d.getDay()===0||d.getDay()===6};}
 function getEvents(){return (refVis()?events.concat(REF_EVENTS):events).filter(e=>e.date.slice(0,4)==String(state.year)).map(withDM).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);}
@@ -508,7 +513,7 @@ function openRefDetail(e){const col=COLOR[e.cat]||'#999';const cat=CATS.concat(R
   ${e.note?`<div class="row"><span>Nota</span><b>${esc(e.note)}</b></div>`:''}
   ${mine.length?`<div class="row"><span>Tus eventos esa semana</span><b style="color:#9a6800">⚠ ${mine.map(x=>esc(x.cat+' · '+x.txt)).join('<br>')}</b></div>`:''}
   ${others.length?`<div class="row"><span>Otros esa semana</span><b>${others.map(esc).join(', ')}</b></div>`:''}
-  <p style="font-size:11px;color:var(--mut2);margin:12px 0 0;line-height:1.5">Fecha oficial de referencia, verificada el ${REF_VERIF}. No se guarda en tu calendario y no se puede editar ni borrar.</p>
+  <p style="font-size:11px;color:var(--mut2);margin:12px 0 0;line-height:1.5">Fecha oficial de referencia, verificada el ${refVerif(String(e.date).slice(0,4))}. No se guarda en tu calendario y no se puede editar ni borrar.</p>
   <div class="actions"><button class="btn primary" onclick="closeSheet()">Listo</button></div>`;
  showScrim();}
 function renderComparar(){const v=$('view');const all=getEvents().filter(visible);
@@ -531,7 +536,7 @@ function renderComparar(){const v=$('view');const all=getEvents().filter(visible
  v.innerHTML=`<div class="cmp-sum">${sum}
    <div style="color:var(--mut);font-size:11.5px;margin-top:4px">Se compara por semana (lunes a domingo). Tus fechas aparecen marcadas “· tuyo”. Usa los botones de colores de arriba para elegir qué campeonatos ver.</div></div>
   <div class="cmp-bar"><button class="tool${state.onlyHit?' on':''}" data-act="hit">${state.onlyHit?'↺ Ver todas las semanas':'↔ Ver solo semanas que coinciden'}</button></div>
-  ${st?`<details class="cmp-src"><summary>Estado de los calendarios oficiales ${state.year} · verificado el ${REF_VERIF}</summary>${st}</details>`:''}
+  ${st?`<details class="cmp-src"><summary>Estado de los calendarios oficiales ${state.year} · verificado el ${refVerif(state.year)}</summary>${st}</details>`:''}
   ${rows.join('')||'<p style="color:var(--mut);text-align:center;padding:30px 20px">No hay semanas para mostrar con los filtros actuales.</p>'}`;}
 function syncRefBtn(){const b=$('btnRef');if(!b)return;b.textContent=state.refOn?'🌍 Ocultar oficiales':'🌍 Mostrar oficiales';b.classList.toggle('on',state.refOn);}
 
