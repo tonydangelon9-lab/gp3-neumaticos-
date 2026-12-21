@@ -8,7 +8,7 @@ green:"#00a884",orange:"#ef6c00",yellow:"#c8920a",
 };
 
 const ADMIN_PIN    = "A2030";
-const VERSION = "v2026.11.13-D";
+const VERSION = "v2026.12.21-T";
 const VENDEDOR_PIN = "N2030";
 const ENTRADAS_PIN = "E2030";
 const MERCH_PIN = "M2030";
@@ -204,7 +204,34 @@ const CIRCUITOS_BASE = [
 {id:"f5",num:"5ª",nombre:"San Juan Villicum",         inicio:"2026-09-04",fin:"2026-09-06"},
 {id:"f6",num:"6ª",nombre:"Termas de Río Hondo 2",    inicio:"2026-10-09",fin:"2026-10-11"},
 {id:"f7",num:"7ª",nombre:"San Juan Villicum — Final", inicio:"2026-11-13",fin:"2026-11-15"},
+// TEMPORADA 2027 (v2026.12.21-T): solo CAV. Calendario confirmado por Antonio el 21-12-2026 como vigente «por ahora».
+// Códigos nuevos (27f1…27f8) y nombres únicos: así nada de 2027 se mezcla con 2026 (antes se buscaba también por nombre).
+// Las fechas 2026 (f1…f7) quedan exactamente iguales.
+{id:"27f1",num:"1ª",nombre:"Buenos Aires (mar 2027)",           inicio:"2027-03-19",fin:"2027-03-21",temp:2027},
+{id:"27f2",num:"2ª",nombre:"San Juan Villicum (may 2027)",      inicio:"2027-05-14",fin:"2027-05-16",temp:2027},
+{id:"27f3",num:"3ª",nombre:"Termas de Río Hondo (jun 2027)",    inicio:"2027-06-25",fin:"2027-06-27",temp:2027},
+{id:"27f4",num:"4ª",nombre:"Buenos Aires (ago 2027)",           inicio:"2027-08-20",fin:"2027-08-22",temp:2027},
+{id:"27f5",num:"5ª",nombre:"Termas de Río Hondo (sep 2027)",    inicio:"2027-09-17",fin:"2027-09-19",temp:2027},
+{id:"27f6",num:"6ª",nombre:"San Juan Villicum (oct 2027)",      inicio:"2027-10-22",fin:"2027-10-24",temp:2027},
+{id:"27f7",num:"7ª",nombre:"San Juan Villicum (nov 2027)",      inicio:"2027-11-12",fin:"2027-11-14",temp:2027},
+{id:"27f8",num:"8ª",nombre:"Buenos Aires — Final (dic 2027)",   inicio:"2027-12-10",fin:"2027-12-12",temp:2027},
 ];
+// Temporada de una fecha. Lo que no es una fecha 2027 (f1…f7, "superbike", "sanjuan", vacío) cuenta como 2026, igual que hoy.
+const TEMP_DE=c=>(c&&c.temp)||2026;
+const tempDeId=id=>{const c=CIRCUITOS_BASE.find(x=>x.id===id);if(c)return TEMP_DE(c);const m=/^t(20\d\d)-/.exec(String(id||""));return m?Number(m[1]):2026;};
+const circsDeTemp=t=>CIRCUITOS_BASE.filter(c=>TEMP_DE(c)===t);
+const TEMPORADAS=[...new Set(CIRCUITOS_BASE.map(TEMP_DE))].sort();
+// Preinscripción de temporada (formulario 2027: circ_id "t2027-cav"): el piloto se preinscribe UNA vez y aparece en
+// cada fecha 2027 para cobrarle. El cobro se guarda con el código de la fecha (27f1…), no con el de la temporada.
+const preTempDe=fid=>{const t=tempDeId(fid);return (t>=2027&&CIRCUITOS_BASE.some(c=>c.id===fid))?("t"+t+"-cav"):null;};
+const _nomPil=p=>String(((p&&p.nombre)||"")+" "+((p&&p.apellido)||"")).normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\s+/g," ").trim();
+// Mismo piloto: mismo DNI, o mismo nombre cuando a alguno de los dos le falta el DNI (dos DNI distintos = dos pilotos).
+const _dniPil=p=>String((p&&p.dni)||"").toUpperCase().replace(/[^0-9K]/g,"");
+const _setPil=arr=>{const st={d:new Set(),n:new Map()};(arr||[]).forEach(p=>{const d=_dniPil(p),n=_nomPil(p);if(d)st.d.add(d);if(n){if(!st.n.has(n))st.n.set(n,new Set());st.n.get(n).add(d);}});return st;};
+const _yaEsta=(st,p)=>{const d=_dniPil(p),n=_nomPil(p);if(d&&st.d.has(d))return true;if(!n||!st.n.has(n))return false;const ds=st.n.get(n);return !d||ds.has("");};
+const _esTempId=id=>/^t20\d\d-/.test(String(id||""));
+// Preinscritos de una fecha: los de la fecha + los de la temporada (sin repetir al mismo piloto).
+const inscDeFecha=(arr,fid)=>{const c=CIRCUITOS_BASE.find(x=>x.id===fid);const base=(arr||[]).filter(p=>p&&(p.circ_id===fid||(c&&p.circuito===c.nombre)));const pt=preTempDe(fid);if(!pt)return base;const ya=_setPil(base);return base.concat((arr||[]).filter(p=>p&&p.circ_id===pt&&!_yaEsta(ya,p)));};
 
 const COSTO_NETO_ARS = {
 m110sc1:211769, m140sc1:239338, m120sc1:221891, m180sc2:286408,
@@ -277,6 +304,8 @@ fechas:{
  f7:{ivaMode:"neto",estPct:5, insc:0,track:0,entr:0,neuManual:{on:false,venta:0,costo:0},costos:[]},
 },
 };
+
+circsDeTemp(2027).forEach(c=>{ADMIN_DEFAULT.fechas[c.id]={ivaMode:"neto",estPct:0,insc:0,track:0,entr:0,sponsor:0,neuManual:{on:false,venta:0,costo:0},costos:[]};});
 
 // HOY en hora de Argentina (antes era UTC: después de las 21:00 ART el panel ya "pasaba" al día
 // siguiente y el domingo a la noche saltaba a la fecha siguiente del calendario). Fix 29-sep-2026.
@@ -760,7 +789,8 @@ const [q,setQ]=useState("");
 const [editId,setEditId]=useState(null);
 const [ed,setEd]=useState({});
 const [fFecha,setFFecha]=useState(eventoActivo||"todas");
-useEffect(()=>{if(eventoActivo)setFFecha(eventoActivo);},[eventoActivo]);
+const [tempI,setTempI]=useState(tempDeId(eventoActivo));
+useEffect(()=>{if(eventoActivo){setFFecha(eventoActivo);setTempI(tempDeId(eventoActivo));}},[eventoActivo]);
 const ARA=aranceles||{};const PAG=inscPagadas||{};const PAGT=trackPagadas||{};const PAGS=seguroPagadas||{};
 const normNom=s=>(""+(s||"")).normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\s+/g," ").trim();
 const ventaDe=p=>{const nom=normNom((p.nombre||"")+" "+(p.apellido||""));return PAG[nom+"|"+(p.circ_id||"")]||null;};
@@ -1061,7 +1091,7 @@ const norm=r=>({
 });
 const filasTodas=data.map(norm);
 const circSel=CIRCUITOS_BASE.find(c=>c.id===fFecha);
-const filasSinOrden=fFecha==="todas"?filasTodas:filasTodas.filter(p=>p.circ_id===fFecha||(circSel&&p.circuito===circSel.nombre));
+const filasSinOrden=fFecha==="todas"?(()=>{const out=[];const normales=filasTodas.filter(p=>tempDeId(p.circ_id)===tempI&&!_esTempId(p.circ_id));out.push(...normales);filasTodas.filter(p=>tempDeId(p.circ_id)===tempI&&_esTempId(p.circ_id)).forEach(p=>{const nom=normNom((p.nombre||"")+" "+(p.apellido||""));const fs=circsDeTemp(tempI).filter(c=>(PAG[nom+"|"+c.id]||PAGT[nom+"|"+c.id]||PAGS[nom+"|"+c.id])&&!_yaEsta(_setPil(normales.filter(q=>q.circ_id===c.id||q.circuito===c.nombre)),p));if(!fs.length){out.push({...p,_soloTemp:1});return;}fs.forEach(c=>out.push({...p,circ_id:c.id,circuito:c.nombre,_circOrig:p.circ_id,_circuitoOrig:p.circuito}));});return out;})():(()=>{const base=filasTodas.filter(p=>p.circ_id===fFecha||(circSel&&p.circuito===circSel.nombre));const pt=preTempDe(fFecha);if(!pt||!circSel)return base;const ya=_setPil(base);return base.concat(filasTodas.filter(p=>p.circ_id===pt&&!_yaEsta(ya,p)).map(p=>({...p,circ_id:fFecha,circuito:circSel.nombre,_circOrig:p.circ_id,_circuitoOrig:p.circuito})));})();
 // Orden pedido por Antonio (5-ago-2026): agrupados por categoría (en el orden oficial de CATS)
 // y, dentro de cada categoría, por número de piloto de menor a mayor — para encontrar al piloto
 // al instante cuando llega a pagar. El buscador de arriba sigue funcionando igual.
@@ -1075,22 +1105,22 @@ const filas=[...filasSinOrden].sort((a,b)=>{
 });
 const fil=q.trim().length>1?filas.filter(p=>(p.nombre+" "+p.apellido+" "+p.categoria+" "+p.numero+" "+p.equipo+" "+p.circuito+" "+p.localidad+" "+p.marca).toLowerCase().includes(q.toLowerCase())):filas;
 const _matchedV=new Set();fil.forEach(p=>{const vv=ventaDe(p);if(vv)_matchedV.add(vv.id);});
-const manualesPil=(inscVentas||[]).filter(v=>v.insc_manual&&!_matchedV.has(v.id)&&(fFecha==="todas"||v.circ_id===fFecha)).map(v=>({id:"man_"+v.id,esManual:true,_venta:v,nombre:v.piloto||"",apellido:"",dni:"",nacimiento:"",provincia:"",localidad:"",domicilio:"",telefono:"",telefono_acomp:"",email:v.email_cliente||"",categoria:v.categoria||"",numero:v.num_piloto||"",marca:"",modelo:"",equipo:"",sponsor:"",jefe_equipo:"",pilotos_equipo:"",carpa:"",circ_id:v.circ_id||"",circuito:(CIRCUITOS_BASE.find(c=>c.id===v.circ_id)?.nombre)||"",jueves:""}));
+const manualesPil=(inscVentas||[]).filter(v=>v.insc_manual&&!_matchedV.has(v.id)&&((fFecha==="todas"&&tempDeId(v.circ_id)===tempI)||v.circ_id===fFecha)).map(v=>({id:"man_"+v.id,esManual:true,_venta:v,nombre:v.piloto||"",apellido:"",dni:"",nacimiento:"",provincia:"",localidad:"",domicilio:"",telefono:"",telefono_acomp:"",email:v.email_cliente||"",categoria:v.categoria||"",numero:v.num_piloto||"",marca:"",modelo:"",equipo:"",sponsor:"",jefe_equipo:"",pilotos_equipo:"",carpa:"",circ_id:v.circ_id||"",circuito:(CIRCUITOS_BASE.find(c=>c.id===v.circ_id)?.nombre)||"",jueves:""}));
 const manualesPilF=q.trim().length>1?manualesPil.filter(p=>(p.nombre+" "+p.categoria+" "+p.numero+" "+p.circuito).toLowerCase().includes(q.toLowerCase())):manualesPil;
 const _dbPre=(()=>{const m={};(filasTodas||[]).forEach(p=>{const full=((p.nombre||"")+" "+(p.apellido||"")).trim();if(!full)return;const k=full.toLowerCase().replace(/\s+/g," ").trim();const sc=[p.dni,p.nacimiento,p.provincia,p.localidad,p.domicilio,p.telefono,p.email,p.marca,p.modelo,p.equipo].filter(x=>(""+x).trim()).length;if(!m[k]||sc>m[k]._sc){m[k]={...p,_full:true,_sc:sc,nombre:full,num:p.numero,cat:p.categoria};}});return Object.values(m);})();
 const sugPilotos=(()=>{const qq=pilQ.trim().toLowerCase();if(!qq)return [];const fromDb=_dbPre.filter(p=>(p.nombre||"").toLowerCase().includes(qq)||(""+(p.num||"")).includes(qq));const seen=new Set(fromDb.map(p=>(p.nombre||"").toLowerCase()));const fromBase=PDB.filter(p=>((p.nombre||"").toLowerCase().includes(qq)||(""+(p.num||"")).includes(qq))&&!seen.has((p.nombre||"").toLowerCase()));return [...fromDb,...fromBase].slice(0,8);})();
 const porCat={};filas.forEach(p=>{if(p.categoria)porCat[p.categoria]=(porCat[p.categoria]||0)+1;});
 const catOrden=Object.entries(porCat).sort((a,b)=>b[1]-a[1]);
-const porFecha=CIRCUITOS_BASE.map(c=>({c,n:filas.filter(p=>p.circ_id===c.id||p.circuito===c.nombre).length})).filter(x=>x.n>0);
+const porFecha=circsDeTemp(tempI).map(c=>({c,n:filas.filter(p=>p.circ_id===c.id||p.circuito===c.nombre).length})).filter(x=>x.n>0);
 const juevesSi=filas.filter(p=>p.jueves==="Sí").length;
 const borrar=async(p)=>{
- if(!window.confirm("¿Borrar la preinscripción de "+(p.nombre+" "+p.apellido).trim()+"?"))return;
+ if(!window.confirm("¿Borrar la preinscripción de "+(p.nombre+" "+p.apellido).trim()+"?"+((p._circOrig||_esTempId(p.circ_id))?" Es de temporada: se borrará de TODAS las fechas "+tempDeId(p._circOrig||p.circ_id)+".":"")))return;
  setData(prev=>prev.filter(x=>(x.id||"")!==p.id));
  if(editId===p.id)setEditId(null);
  await syncSheets("inscripcion_delete",{id:p.id});
  setTimeout(cargar,1500);
 };
-const abrirEdit=p=>{setEditId(p.id);setEd({...p});};
+const abrirEdit=p=>{setEditId(p.id);const q={...p};if(q._circOrig){q.circ_id=q._circOrig;q.circuito=q._circuitoOrig||"";}delete q._circOrig;delete q._circuitoOrig;setEd(q);};
 const guardarEdit=async()=>{
  const p=ed,id=editId;
  setData(prev=>prev.map(x=>(x.id||"")===id?{...x,...p}:x));
@@ -1149,7 +1179,7 @@ if(fFecha==="superbike")return(
 <div style={{display:"flex",flexDirection:"column",gap:16}}>
  <div style={{display:"flex",gap:6,flexWrap:"wrap",alignItems:"center"}}>
    <span style={{fontSize:10,color:C.gray,letterSpacing:1,textTransform:"uppercase",fontFamily:"'Barlow Condensed',sans-serif",fontWeight:700,marginRight:2}}>Fecha:</span>
-   {[["todas","Todas"],...CIRCUITOS_BASE.map(c=>[c.id,c.num+" "+c.nombre]),["superbike","🏁 Superbike Latinoamericano"]].map(([id,lbl])=>(<button key={id} onClick={()=>setFFecha(id)} style={{padding:"6px 12px",borderRadius:20,cursor:"pointer",fontFamily:"'Barlow Condensed',sans-serif",fontSize:12,fontWeight:700,letterSpacing:1,border:`1px solid ${fFecha===id?CAV:C.border2}`,background:fFecha===id?CAV+"22":"transparent",color:fFecha===id?C.text:C.gray,whiteSpace:"nowrap"}}>{lbl}{id===eventoActivo?" ●":""}</button>))}
+   {[["todas","Todas "+tempI],...circsDeTemp(tempI).map(c=>[c.id,c.num+" "+c.nombre]),["superbike","🏁 Superbike Latinoamericano"],...TEMPORADAS.filter(t=>t!==tempI).map(t=>["__t"+t,"📁 Ver "+t])].map(([id,lbl])=>(<button key={id} onClick={()=>{if(String(id).indexOf("__t")===0){setTempI(Number(String(id).slice(3)));setFFecha("todas");}else setFFecha(id);}} style={{padding:"6px 12px",borderRadius:20,cursor:"pointer",fontFamily:"'Barlow Condensed',sans-serif",fontSize:12,fontWeight:700,letterSpacing:1,border:`1px solid ${fFecha===id?CAV:C.border2}`,background:fFecha===id?CAV+"22":"transparent",color:fFecha===id?C.text:C.gray,whiteSpace:"nowrap"}}>{lbl}{id===eventoActivo?" ●":""}</button>))}
  </div>
  <SuperbikeLista/>
 </div>
@@ -1160,7 +1190,7 @@ return(
    <CavLogo/>
    <div style={{lineHeight:1.1}}>
      <div style={{fontFamily:"'Barlow Condensed',sans-serif",fontWeight:900,fontSize:20,letterSpacing:-0.5}}>Preinscripciones</div>
-     <div style={{fontSize:10,color:CAV,letterSpacing:2,textTransform:"uppercase",fontWeight:700}}>CAV 2026 · En vivo</div>
+     <div style={{fontSize:10,color:CAV,letterSpacing:2,textTransform:"uppercase",fontWeight:700}}>CAV {tempI} · En vivo</div>
    </div>
    <div style={{marginLeft:"auto",display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}>
      <Btn small color={C.green} onClick={abrirPagoManual}>💵 Cobro manual</Btn>
@@ -1171,7 +1201,7 @@ return(
  {ts&&<div style={{fontSize:11,color:C.gray,marginTop:-8}}>Actualizado {ts.toLocaleTimeString("es-AR")}</div>}
  <div style={{display:"flex",gap:6,flexWrap:"wrap",alignItems:"center"}}>
    <span style={{fontSize:10,color:C.gray,letterSpacing:1,textTransform:"uppercase",fontFamily:"'Barlow Condensed',sans-serif",fontWeight:700,marginRight:2}}>Fecha:</span>
-   {[["todas","Todas"],...CIRCUITOS_BASE.map(c=>[c.id,c.num+" "+c.nombre]),["superbike","🏁 Superbike Latinoamericano"]].map(([id,lbl])=>(<button key={id} onClick={()=>setFFecha(id)} style={{padding:"6px 12px",borderRadius:20,cursor:"pointer",fontFamily:"'Barlow Condensed',sans-serif",fontSize:12,fontWeight:700,letterSpacing:1,border:`1px solid ${fFecha===id?CAV:C.border2}`,background:fFecha===id?CAV+"22":"transparent",color:fFecha===id?C.text:C.gray,whiteSpace:"nowrap"}}>{lbl}{id===eventoActivo?" ●":""}</button>))}
+   {[["todas","Todas "+tempI],...circsDeTemp(tempI).map(c=>[c.id,c.num+" "+c.nombre]),["superbike","🏁 Superbike Latinoamericano"],...TEMPORADAS.filter(t=>t!==tempI).map(t=>["__t"+t,"📁 Ver "+t])].map(([id,lbl])=>(<button key={id} onClick={()=>{if(String(id).indexOf("__t")===0){setTempI(Number(String(id).slice(3)));setFFecha("todas");}else setFFecha(id);}} style={{padding:"6px 12px",borderRadius:20,cursor:"pointer",fontFamily:"'Barlow Condensed',sans-serif",fontSize:12,fontWeight:700,letterSpacing:1,border:`1px solid ${fFecha===id?CAV:C.border2}`,background:fFecha===id?CAV+"22":"transparent",color:fFecha===id?C.text:C.gray,whiteSpace:"nowrap"}}>{lbl}{id===eventoActivo?" ●":""}</button>))}
  </div>
  <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(120px,1fr))",gap:12}}>
    <StatBox label={fFecha==="todas"?"Preinscritos (total)":"Preinscritos en esta fecha"} value={filas.length} color={CAV}/>
@@ -1182,7 +1212,7 @@ return(
  {estado==="error"&&(<Card><div style={{padding:20,textAlign:"center",color:C.gray,fontSize:13}}>No se pudo leer las inscripciones todavía.<div style={{marginTop:10}}><Btn small outline onClick={cargar}>Reintentar</Btn></div></div></Card>)}
  {estado==="cargando"&&filas.length===0&&(<Card><div style={{padding:24,textAlign:"center",color:C.gray}}>Cargando inscripciones...</div></Card>)}
  {estado==="vacio"&&(<Card><div style={{padding:24,textAlign:"center",color:C.gray}}>Todavía no hay preinscripciones.</div></Card>)}
- {(filas.length>0||(inscVentas||[]).some(v=>v.insc_manual&&(fFecha==="todas"||v.circ_id===fFecha)))&&(()=>{const tc=tcApp||1400;const arsOf=v=>(v.moneda==="USD"?(v.total_monto||0)*tc:(v.total_monto||0));const pag=fil.map(p=>ventaDe(p)).filter(Boolean);const _enF=(inscVentas||[]).filter(v=>fFecha==="todas"||v.circ_id===fFecha);const _matched=new Set();fil.forEach(p=>{const vv=ventaDe(p);if(vv)_matched.add(vv.id);});const manuales=_enF.filter(v=>v.insc_manual&&!_matched.has(v.id));const totalARS=pag.reduce((s,v)=>s+arsOf(v),0)+manuales.reduce((s,v)=>s+arsOf(v),0);const pendientes=fil.length-pag.length;const porCatP={};fil.forEach(p=>{const v=ventaDe(p);if(v){const c=p.categoria||"—";if(!porCatP[c])porCatP[c]={n:0,ars:0};porCatP[c].n++;porCatP[c].ars+=arsOf(v);}});manuales.forEach(v=>{const c=v.categoria||"—";if(!porCatP[c])porCatP[c]={n:0,ars:0};porCatP[c].n++;porCatP[c].ars+=arsOf(v);});const cats=Object.entries(porCatP).sort((a,b)=>b[1].ars-a[1].ars);const pagTot=pag.length+manuales.length;const totPil=fil.length+manuales.length;return(
+ {(filas.length>0||(inscVentas||[]).some(v=>v.insc_manual&&((fFecha==="todas"&&tempDeId(v.circ_id)===tempI)||v.circ_id===fFecha)))&&(()=>{const tc=tcApp||1400;const arsOf=v=>(v.moneda==="USD"?(v.total_monto||0)*tc:(v.total_monto||0));const pag=[...new Map(fil.map(p=>ventaDe(p)).filter(Boolean).map(v=>[v.id,v])).values()];const _enF=(inscVentas||[]).filter(v=>(fFecha==="todas"&&tempDeId(v.circ_id)===tempI)||v.circ_id===fFecha);const _matched=new Set();fil.forEach(p=>{const vv=ventaDe(p);if(vv)_matched.add(vv.id);});const manuales=_enF.filter(v=>v.insc_manual&&!_matched.has(v.id));const totalARS=pag.reduce((s,v)=>s+arsOf(v),0)+manuales.reduce((s,v)=>s+arsOf(v),0);const pendientes=fil.length-pag.length;const porCatP={};const _vistos=new Set();fil.forEach(p=>{const v=ventaDe(p);if(v&&!_vistos.has(v.id)){_vistos.add(v.id);const c=p.categoria||"—";if(!porCatP[c])porCatP[c]={n:0,ars:0};porCatP[c].n++;porCatP[c].ars+=arsOf(v);}});manuales.forEach(v=>{const c=v.categoria||"—";if(!porCatP[c])porCatP[c]={n:0,ars:0};porCatP[c].n++;porCatP[c].ars+=arsOf(v);});const cats=Object.entries(porCatP).sort((a,b)=>b[1].ars-a[1].ars);const pagTot=pag.length+manuales.length;const totPil=fil.length+manuales.length;return(
   <Card style={{borderColor:C.green+"55"}}>
     <div style={{padding:"12px 16px",borderBottom:`1px solid ${C.border}`,display:"flex",alignItems:"center",gap:8}}><div style={{width:3,height:16,background:C.green,borderRadius:2}}/><span style={{fontFamily:"'Barlow Condensed',sans-serif",fontSize:13,fontWeight:700,letterSpacing:3,textTransform:"uppercase",color:C.text}}>💵 Inscripciones Pagadas {fFecha!=="todas"?"· "+(CIRCUITOS_BASE.find(c=>c.id===fFecha)?.nombre||""):"· Todas"}</span></div>
     <div style={{padding:14,display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(140px,1fr))",gap:10}}>
@@ -1199,7 +1229,7 @@ return(
   </Card>
  );})()}
  {/* 12-nov-2026 (pedido de Antonio): CAJA TOTAL de la fecha = inscripciones + Track + seguro, por forma de pago (lo que la cajera tiene que tener). */}
- {(()=>{const enF0=v=>fFecha==="todas"||v.circ_id===fFecha;const _todas=[...(inscVentas||[]),...(trackVentas||[]),...(seguroVentas||[])].filter(enF0);const _hoyD=diaDe({fecha:HOY});const _dias=[...new Set(_todas.map(diaDe).filter(Boolean))].sort().reverse();if(_hoyD&&!_dias.includes(_hoyD))_dias.unshift(_hoyD);const _dSel=cajaDia||_hoyD;const enF=v=>enF0(v)&&(_dSel==="todo"||diaDe(v)===_dSel);const grupos=[["Inscripción",(inscVentas||[]).filter(enF)],["Track",(trackVentas||[]).filter(enF)],["Seguro",(seguroVentas||[]).filter(enF)]];if(_todas.length===0)return null;
+ {(()=>{const enF0=v=>(fFecha==="todas"&&tempDeId(v.circ_id)===tempI)||v.circ_id===fFecha;const _todas=[...(inscVentas||[]),...(trackVentas||[]),...(seguroVentas||[])].filter(enF0);const _hoyD=diaDe({fecha:HOY});const _dias=[...new Set(_todas.map(diaDe).filter(Boolean))].sort().reverse();if(_hoyD&&!_dias.includes(_hoyD))_dias.unshift(_hoyD);const _dSel=cajaDia||_hoyD;const enF=v=>enF0(v)&&(_dSel==="todo"||diaDe(v)===_dSel);const grupos=[["Inscripción",(inscVentas||[]).filter(enF)],["Track",(trackVentas||[]).filter(enF)],["Seguro",(seguroVentas||[]).filter(enF)]];if(_todas.length===0)return null;
    const _fmtD=d=>{if(d==="todo")return "Toda la fecha";const p=d.split("-");return (d===_hoyD?"Hoy ":"")+p[2]+"/"+p[1];};
    const filasM=[["efectivo_ars","💵 Efectivo $","ARS"],["transferencia","🏦 Transferencia","ARS"],["efectivo_usd","💵 Efectivo US$","USD"],["mercadopago","📱 MercadoPago","ARS"]];
    const sum={};const sumar=(g,met,mon,m)=>{const k=met+"|"+mon;sum[k]=sum[k]||{};sum[k][g]=(sum[k][g]||0)+m;};
@@ -1226,7 +1256,7 @@ return(
    </Card>);
  })()}
  {/* 11-nov-2026 (pedido de Patricia): Track Day y Seguros de la fecha, cada uno aparte, para cuadrar la caja. */}
- {(()=>{const tc=tcApp||1400;const enF=v=>fFecha==="todas"||v.circ_id===fFecha;const tr=Object.values(PAGT).filter(enF);const sg=Object.values(PAGS).filter(enF);if(tr.length===0&&sg.length===0)return null;
+ {(()=>{const tc=tcApp||1400;const enF=v=>(fFecha==="todas"&&tempDeId(v.circ_id)===tempI)||v.circ_id===fFecha;const tr=Object.values(PAGT).filter(enF);const sg=Object.values(PAGS).filter(enF);if(tr.length===0&&sg.length===0)return null;
    const trBon=tr.filter(v=>v.metodo==="bonificado");const trPag=tr.filter(v=>v.metodo!=="bonificado");const sg4=sg.filter(v=>(""+(((v.items||[])[0]||{}).prod_id||""))==="seguro_4d");
    return(<Card style={{borderColor:"#2b8fd055"}}>
      <div style={{padding:"12px 16px",borderBottom:`1px solid ${C.border}`,display:"flex",alignItems:"center",gap:8}}><div style={{width:3,height:16,background:"#2b8fd0",borderRadius:2}}/><span style={{fontFamily:"'Barlow Condensed',sans-serif",fontSize:13,fontWeight:800,letterSpacing:2,textTransform:"uppercase"}}>🏁 Track Day y 🛡 Seguros</span></div>
@@ -1248,7 +1278,7 @@ return(
  })()}
  {(()=>{
    const insc=inscVentas||[];const tc=tcApp||1400;
-   const enFecha=fFecha==="todas"?insc:insc.filter(v=>v.circ_id===fFecha);
+   const enFecha=fFecha==="todas"?insc.filter(v=>tempDeId(v.circ_id)===tempI):insc.filter(v=>v.circ_id===fFecha);
    const matchedIds=new Set();filas.forEach(p=>{const vv=ventaDe(p);if(vv)matchedIds.add(vv.id);});
    const orfanos=enFecha.filter(v=>!matchedIds.has(v.id)&&!v.insc_manual);
    if(orfanos.length===0)return null;
@@ -1307,7 +1337,7 @@ return(
       <div><label style={lblIn}>Jefe de equipo</label><Input value={ed.jefe_equipo||""} onChange={e=>setEd({...ed,jefe_equipo:e.target.value})}/></div>
       <div><label style={lblIn}>Pilotos del equipo</label><Input value={ed.pilotos_equipo||""} onChange={e=>setEd({...ed,pilotos_equipo:e.target.value})}/></div>
       <div><label style={lblIn}>Espacio de carpa</label><Input value={ed.carpa||""} onChange={e=>setEd({...ed,carpa:e.target.value})}/></div>
-      <div><label style={lblIn}>Fecha</label><select style={selSt} value={ed.circ_id||""} onChange={e=>setCircEd(e.target.value)}><option value="">—</option>{CIRCUITOS_BASE.map(c=>(<option key={c.id} value={c.id}>{c.num} {c.nombre}</option>))}</select></div>
+      <div><label style={lblIn}>Fecha</label><select style={selSt} value={ed.circ_id||""} onChange={e=>setCircEd(e.target.value)}><option value="">—</option>{String(ed.circ_id||"").indexOf("t20")===0&&<option value={ed.circ_id}>Temporada {tempDeId(ed.circ_id)} (preinscripción de temporada)</option>}{CIRCUITOS_BASE.map(c=>(<option key={c.id} value={c.id}>{c.num} {c.nombre}</option>))}</select></div>
       <div><label style={lblIn}>Entrena jueves</label>
         <div style={{display:"flex",gap:6}}>
           {["Sí","No"].map(v=>(<button key={v} onClick={()=>setEd({...ed,jueves:v})} style={{flex:1,padding:"9px",borderRadius:8,cursor:"pointer",fontFamily:"'Barlow Condensed',sans-serif",fontWeight:700,fontSize:13,border:`1px solid ${ed.jueves===v?CAV:C.border2}`,background:ed.jueves===v?CAV+"22":"transparent",color:ed.jueves===v?C.text:C.gray}}>{v}</button>))}
@@ -1330,7 +1360,7 @@ return(
     <div style={{padding:12,overflowX:"auto"}}>
       <table style={{width:"100%",borderCollapse:"collapse",fontSize:12,minWidth:900}}>
         <thead><tr>{["N°","Piloto","Categoría","Moto","Fecha","Jue","Tel","Pago","Acciones"].map(h=>(<th key={h} style={{padding:"8px",textAlign:"left",fontSize:9,color:C.gray,letterSpacing:1,textTransform:"uppercase",borderBottom:`2px solid ${CAV}`,whiteSpace:"nowrap"}}>{h}</th>))}</tr></thead>
-        <tbody>{fil.map((p,i)=>(<tr key={p.id||i} style={{borderBottom:`1px solid ${C.border}`,background:editId===p.id?CAV+"11":"transparent"}}>
+        <tbody>{fil.map((p,i)=>(<tr key={(p.id||i)+"|"+(p.circ_id||"")} style={{borderBottom:`1px solid ${C.border}`,background:editId===p.id?CAV+"11":"transparent"}}>
           <td style={{padding:"9px 8px",fontFamily:"'Barlow Condensed',sans-serif",color:CAV,fontWeight:900}}>#{p.numero||"—"}</td>
           <td style={{padding:"9px 8px",fontWeight:700}}>{(p.nombre+" "+p.apellido).trim()||"—"}<div style={{fontSize:10,color:C.gray}}>{p.dni}{p.localidad?" · "+p.localidad:""}</div></td>
           <td style={{padding:"9px 8px"}}><Badge small color={CAV}>{p.categoria}</Badge></td>
@@ -1339,11 +1369,11 @@ return(
           <td style={{padding:"9px 8px",fontSize:11,color:p.jueves==="Sí"?C.green:C.gray}}>{p.jueves||"—"}</td>
           <td style={{padding:"9px 8px"}}>{p.telefono?<a href={"https://wa.me/"+p.telefono.replace(/[^\d]/g,"")} target="_blank" rel="noreferrer" style={{color:C.green,textDecoration:"none",fontWeight:700}}>💬</a>:"—"}</td>
           <td style={{padding:"9px 8px",whiteSpace:"nowrap"}}><div style={{display:"flex",alignItems:"center",gap:6,flexWrap:"wrap"}}>
-            {(()=>{const v=ventaDe(p);if(v)return(<span style={{display:"inline-flex",alignItems:"center",gap:6}}><span style={{display:"inline-flex",alignItems:"center",gap:4,color:C.green,fontWeight:800,fontFamily:"'Barlow Condensed',sans-serif",fontSize:12}}>✓ Pagado<span style={{color:C.gray,fontWeight:600}}>{fmtMon2(v.total_monto,v.moneda)}</span><span style={{color:C.gray2||C.gray,fontWeight:600,fontSize:11}}>{metCorto(v)}</span></span><button onClick={()=>abrirPagoEdit(p,v)} title="Editar forma de pago" style={{padding:"3px 7px",background:"transparent",border:`1px solid ${C.orange}`,color:C.orange,borderRadius:6,cursor:"pointer",fontFamily:"'Barlow Condensed',sans-serif",fontSize:11,fontWeight:700}}>✎ pago</button></span>);return(<button onClick={()=>abrirPago(p)} style={{padding:"5px 11px",background:C.green,border:"none",color:"#fff",borderRadius:6,cursor:"pointer",fontFamily:"'Barlow Condensed',sans-serif",fontSize:12,fontWeight:800,letterSpacing:1}}>💵 Pagar</button>);})()}
+            {p._soloTemp&&(<span style={{fontSize:11,color:C.orange,fontWeight:700}}>Elige la fecha arriba para cobrar</span>)}{!p._soloTemp&&(()=>{const v=ventaDe(p);if(v)return(<span style={{display:"inline-flex",alignItems:"center",gap:6}}><span style={{display:"inline-flex",alignItems:"center",gap:4,color:C.green,fontWeight:800,fontFamily:"'Barlow Condensed',sans-serif",fontSize:12}}>✓ Pagado<span style={{color:C.gray,fontWeight:600}}>{fmtMon2(v.total_monto,v.moneda)}</span><span style={{color:C.gray2||C.gray,fontWeight:600,fontSize:11}}>{metCorto(v)}</span></span><button onClick={()=>abrirPagoEdit(p,v)} title="Editar forma de pago" style={{padding:"3px 7px",background:"transparent",border:`1px solid ${C.orange}`,color:C.orange,borderRadius:6,cursor:"pointer",fontFamily:"'Barlow Condensed',sans-serif",fontSize:11,fontWeight:700}}>✎ pago</button></span>);return(<button onClick={()=>abrirPago(p)} style={{padding:"5px 11px",background:C.green,border:"none",color:"#fff",borderRadius:6,cursor:"pointer",fontFamily:"'Barlow Condensed',sans-serif",fontSize:12,fontWeight:800,letterSpacing:1}}>💵 Pagar</button>);})()}
             {/* Pedido de Antonio (23-oct-2026): botón de pago Track Day, para TODOS los pilotos preinscritos sin mirar p.jueves, independiente del pago de inscripción de arriba */}
-            {(()=>{const vt=ventaDeTrack(p);if(vt)return(<span style={{display:"inline-flex",alignItems:"center",gap:4,color:C.green,fontWeight:800,fontFamily:"'Barlow Condensed',sans-serif",fontSize:11}}>✓ Track<span style={{color:C.gray,fontWeight:600}}>{vt.metodo==="bonificado"?"🎁 Bonificado":fmtMon2(vt.total_monto,vt.moneda)}</span><button onClick={()=>abrirPagoTrackEdit(p,vt)} title="Editar pago de Track Day" style={{padding:"2px 6px",background:"transparent",border:`1px solid ${C.orange}`,color:C.orange,borderRadius:6,cursor:"pointer",fontFamily:"'Barlow Condensed',sans-serif",fontSize:10,fontWeight:700}}>✎</button></span>);return(<button onClick={()=>abrirPagoTrack(p)} style={{padding:"5px 9px",background:"transparent",border:`1px solid ${C.orange}`,color:C.orange,borderRadius:6,cursor:"pointer",fontFamily:"'Barlow Condensed',sans-serif",fontSize:11,fontWeight:800,letterSpacing:.5}}>🏁 Track Day</button>);})()}
+            {!p._soloTemp&&(()=>{const vt=ventaDeTrack(p);if(vt)return(<span style={{display:"inline-flex",alignItems:"center",gap:4,color:C.green,fontWeight:800,fontFamily:"'Barlow Condensed',sans-serif",fontSize:11}}>✓ Track<span style={{color:C.gray,fontWeight:600}}>{vt.metodo==="bonificado"?"🎁 Bonificado":fmtMon2(vt.total_monto,vt.moneda)}</span><button onClick={()=>abrirPagoTrackEdit(p,vt)} title="Editar pago de Track Day" style={{padding:"2px 6px",background:"transparent",border:`1px solid ${C.orange}`,color:C.orange,borderRadius:6,cursor:"pointer",fontFamily:"'Barlow Condensed',sans-serif",fontSize:10,fontWeight:700}}>✎</button></span>);return(<button onClick={()=>abrirPagoTrack(p)} style={{padding:"5px 9px",background:"transparent",border:`1px solid ${C.orange}`,color:C.orange,borderRadius:6,cursor:"pointer",fontFamily:"'Barlow Condensed',sans-serif",fontSize:11,fontWeight:800,letterSpacing:.5}}>🏁 Track Day</button>);})()}
             {/* 11-nov-2026 (pedido de Patricia): pago del Seguro, aparte de inscripción y Track Day */}
-            {(()=>{const vs=ventaDeSeg(p);if(vs){const pl=(""+(((vs.items||[])[0]||{}).prod_id||""))==="seguro_4d"?"4d":"3d";return(<span style={{display:"inline-flex",alignItems:"center",gap:4,color:"#2b8fd0",fontWeight:800,fontFamily:"'Barlow Condensed',sans-serif",fontSize:11}}>✓ Seguro {pl==="4d"?"4 días":"3 días"}<span style={{color:C.gray,fontWeight:600}}>{fmtMon2(vs.total_monto,vs.moneda)}</span><button onClick={()=>abrirPagoSegEdit(p,vs)} title="Editar pago del seguro" style={{padding:"2px 6px",background:"transparent",border:"1px solid #2b8fd0",color:"#2b8fd0",borderRadius:6,cursor:"pointer",fontFamily:"'Barlow Condensed',sans-serif",fontSize:10,fontWeight:700}}>✎</button></span>);}return(<button onClick={()=>abrirPagoSeg(p)} style={{padding:"5px 9px",background:"transparent",border:"1px solid #2b8fd0",color:"#2b8fd0",borderRadius:6,cursor:"pointer",fontFamily:"'Barlow Condensed',sans-serif",fontSize:11,fontWeight:800,letterSpacing:.5}}>🛡 Seguro</button>);})()}
+            {!p._soloTemp&&(()=>{const vs=ventaDeSeg(p);if(vs){const pl=(""+(((vs.items||[])[0]||{}).prod_id||""))==="seguro_4d"?"4d":"3d";return(<span style={{display:"inline-flex",alignItems:"center",gap:4,color:"#2b8fd0",fontWeight:800,fontFamily:"'Barlow Condensed',sans-serif",fontSize:11}}>✓ Seguro {pl==="4d"?"4 días":"3 días"}<span style={{color:C.gray,fontWeight:600}}>{fmtMon2(vs.total_monto,vs.moneda)}</span><button onClick={()=>abrirPagoSegEdit(p,vs)} title="Editar pago del seguro" style={{padding:"2px 6px",background:"transparent",border:"1px solid #2b8fd0",color:"#2b8fd0",borderRadius:6,cursor:"pointer",fontFamily:"'Barlow Condensed',sans-serif",fontSize:10,fontWeight:700}}>✎</button></span>);}return(<button onClick={()=>abrirPagoSeg(p)} style={{padding:"5px 9px",background:"transparent",border:"1px solid #2b8fd0",color:"#2b8fd0",borderRadius:6,cursor:"pointer",fontFamily:"'Barlow Condensed',sans-serif",fontSize:11,fontWeight:800,letterSpacing:.5}}>🛡 Seguro</button>);})()}
           </div></td>
           <td style={{padding:"9px 8px",whiteSpace:"nowrap"}}>
             <button onClick={()=>fichaPDF(p)} title="Ficha PDF" style={{padding:"5px 9px",marginRight:5,background:"transparent",border:`1px solid ${CAV}`,color:CAV,borderRadius:6,cursor:"pointer",fontFamily:"'Barlow Condensed',sans-serif",fontSize:11,fontWeight:700}}>🖨 Ficha</button>
@@ -1720,7 +1750,17 @@ const [adm,setAdmRaw]=useState(()=>{
 });
 const [admEstado,setAdmEstado]=useState("idle");
 const [admSavedAt,setAdmSavedAt]=useState(null);
-const setAdm=v=>{const withTs={...v,_ts:Date.now()};lsSet("gp3_admin",withTs);setAdmRaw(withTs);setAdmEstado("idle");};
+// v2026.12.21-T: pestañas por temporada. La temporada en curso es la del evento activo. Una temporada anterior queda
+// cerrada (solo consulta): se ve y se descarga, pero no se guarda ningún cambio hasta tocar «Reabrir».
+const tempActiva=tempDeId(eventoActivo);
+const [temp,setTemp]=useState(tempActiva);
+const [abiertaAnt,setAbiertaAnt]=useState(false);
+const [avisoLock,setAvisoLock]=useState(0);
+useEffect(()=>{setTemp(tempActiva);setAbiertaAnt(false);setAvisoLock(0);},[tempActiva]);
+const bloqueado=temp<tempActiva&&!abiertaAnt;
+const setAdm=v=>{if(bloqueado){setAvisoLock(Date.now());return;}const withTs={...v,_ts:Date.now()};lsSet("gp3_admin",withTs);setAdmRaw(withTs);setAdmEstado("idle");};
+// Sin candado: solo para terminar procesos que ya estaban en marcha (subida de comprobantes).
+const setAdmLibre=v=>{const withTs={...v,_ts:Date.now()};lsSet("gp3_admin",withTs);setAdmRaw(withTs);setAdmEstado("idle");};
 const guardarAhora=async()=>{
   setAdmEstado("guardando");
   const withTs={...adm,_ts:Date.now()};
@@ -1728,8 +1768,8 @@ const guardarAhora=async()=>{
   const r=await guardarConfigVerificado("admin_json",withTs);
   if(r.ok){setAdmEstado("ok");setAdmSavedAt(new Date());}else{setAdmEstado("error");}
 };
-const adjuntarComprobante=(s,i,it,ev)=>{const file=ev.target.files&&ev.target.files[0];if(!file)return;if(file.size>6*1024*1024){alert("El archivo es muy grande (máx 6 MB).");ev.target.value="";return;}const id="cmp_"+Date.now()+"_"+Math.floor(Math.random()*1000);const reader=new FileReader();reader.onload=()=>{const dataB64=String(reader.result).split(",")[1]||"";setCosto(s,i,{comprobante:{id,name:file.name,estado:"subiendo"}});syncSheets("upload_comprobante",{id,fecha:s,item_id:it.id||"",nombre:file.name,mime:file.type||"application/octet-stream",dataB64});};reader.readAsDataURL(file);ev.target.value="";};
-useEffect(()=>{let pend=false;Object.values(adm.fechas||{}).forEach(r=>{(r.costos||[]).forEach(c=>{if(c&&c.comprobante&&c.comprobante.estado==="subiendo")pend=true;});});if(!pend)return;const t=setInterval(async()=>{try{const res=await fetch(withKey(SHEETS_URL+"?tipo=comprobantes&t="+Date.now()));const json=await res.json();if(!json||!json.comprobantes)return;const byId={};json.comprobantes.forEach(c=>{byId[c.id]=c.link;});let changed=false;const nf=JSON.parse(JSON.stringify(adm.fechas||{}));Object.keys(nf).forEach(k=>{(nf[k].costos||[]).forEach(c=>{if(c&&c.comprobante&&c.comprobante.estado==="subiendo"&&byId[c.comprobante.id]){c.comprobante={id:c.comprobante.id,name:c.comprobante.name,url:byId[c.comprobante.id],estado:"listo"};changed=true;}});});if(changed)setAdm({...adm,fechas:nf});}catch(e){}},5000);return ()=>clearInterval(t);},[adm]);
+const adjuntarComprobante=(s,i,it,ev)=>{if(bloqueado){setAvisoLock(Date.now());ev.target.value="";return;}const file=ev.target.files&&ev.target.files[0];if(!file)return;if(file.size>6*1024*1024){alert("El archivo es muy grande (máx 6 MB).");ev.target.value="";return;}const id="cmp_"+Date.now()+"_"+Math.floor(Math.random()*1000);const reader=new FileReader();reader.onload=()=>{const dataB64=String(reader.result).split(",")[1]||"";setCosto(s,i,{comprobante:{id,name:file.name,estado:"subiendo"}});syncSheets("upload_comprobante",{id,fecha:s,item_id:it.id||"",nombre:file.name,mime:file.type||"application/octet-stream",dataB64});};reader.readAsDataURL(file);ev.target.value="";};
+useEffect(()=>{let pend=false;Object.values(adm.fechas||{}).forEach(r=>{(r.costos||[]).forEach(c=>{if(c&&c.comprobante&&c.comprobante.estado==="subiendo")pend=true;});});if(!pend)return;const t=setInterval(async()=>{try{const res=await fetch(withKey(SHEETS_URL+"?tipo=comprobantes&t="+Date.now()));const json=await res.json();if(!json||!json.comprobantes)return;const byId={};json.comprobantes.forEach(c=>{byId[c.id]=c.link;});let changed=false;const nf=JSON.parse(JSON.stringify(adm.fechas||{}));Object.keys(nf).forEach(k=>{(nf[k].costos||[]).forEach(c=>{if(c&&c.comprobante&&c.comprobante.estado==="subiendo"&&byId[c.comprobante.id]){c.comprobante={id:c.comprobante.id,name:c.comprobante.name,url:byId[c.comprobante.id],estado:"listo"};changed=true;}});});if(changed)setAdmLibre({...adm,fechas:nf});}catch(e){}},5000);return ()=>clearInterval(t);},[adm]);
 useEffect(()=>{(async()=>{try{
  const res=await fetch(withKey(SHEETS_URL+"?t="+Date.now()));
  const json=await res.json();
@@ -1749,6 +1789,7 @@ useEffect(()=>{(async()=>{try{
  }
 }catch(e){}})();},[]);
 const [sub,setSub]=useState(inicio==="rapido"?"rapido":(eventoActivo||"f1"));
+const elegirTemp=t=>{setTemp(t);setAbiertaAnt(false);setAvisoLock(0);if(t===tempActiva){setSub(eventoActivo||"consolidado");}else{const cs=circsDeTemp(t);setSub(cs.length?cs[cs.length-1].id:"consolidado");}};
 useEffect(()=>{if(eventoActivo)setSub(s=>s==="rapido"?s:eventoActivo);},[eventoActivo]);
 // Ronda 17: pilotos inscritos (preinscritos) para «⚡ Rápido», leídos igual que en el cierre del día; se refresca cada minuto mientras está abierta.
 const [rapInsc,setRapInsc]=useState(null);
@@ -1845,6 +1886,9 @@ const merchAuto=circId=>{
 const calc=fId=>{
  const f=adm.fechas[fId];
  if(!f)return null;
+ // 2027 en adelante: inscripciones, Track Day y neumáticos entran SOLO desde la caja (antes lo manual se sumaba
+ // a lo automático y se duplicaba). A mano quedan solo «Entradas online (Tickit)» y «Sponsor».
+ const simpleF=tempDeId(fId)>=2027;
  const div=1+ivaPct/100;
  const netVal=it=>(f.ivaMode==="con_iva"&&it.factura)?Math.round(it.valor/div):(it.valor||0);
  const costos=f.costos||[];
@@ -1856,18 +1900,18 @@ const calc=fId=>{
  const pagoTransf=costos.filter(it=>it.pago==="transferencia").reduce((s,it)=>s+(it.valor||0),0);
  const totalAnticipo=costos.reduce((s,it)=>s+(it.pagado?(it.valor||0):Math.min(it.valor||0,Math.max(0,it.anticipo||0))),0);
  const saldoPendiente=costos.reduce((s,it)=>s+(it.pagado?0:Math.max(0,(it.valor||0)-(it.anticipo||0))),0);
- const esManual=!!(f.neuManual&&f.neuManual.on);
+ const esManual=!simpleF&&!!(f.neuManual&&f.neuManual.on);
  const auto=tireAuto(fId);
  const ventaBrutaNeu=esManual?(f.neuManual.venta||0):auto.ventaBruta;
  const ventaNeu=esManual?(f.neuManual.venta||0):auto.venta;
  const costoNeu=esManual?(f.neuManual.costo||0):auto.costo;
  const utilidadNeu=ventaNeu-costoNeu;
- const inscManualN=(f.insc||0);
+ const inscManualN=simpleF?0:(f.insc||0);
  const ia=inscripcionAuto(fId);
  const inscAutoNeto=ia.neto;
  const inscAutoBruto=ia.bruto;
  const inscN=inscManualN+inscAutoNeto;
- const trackManualN=(f.track||0);
+ const trackManualN=simpleF?0:(f.track||0);
  const ta=trackdayAuto(fId);
  const sa=seguroAuto(fId); // solo para mostrar: NO entra en ingresos
  const trackAutoNeto=ta.neto;
@@ -1885,11 +1929,11 @@ const calc=fId=>{
  const ma=merchAuto(fId);
  const merchN=ma.neto;
  const ingNoGoma=inscN+trackN+entrN+sponsorN;
- const ingNoGomaBruto=(f.insc||0)+(f.track||0)+trackAutoBruto+(f.entr||0)+(f.sponsor||0)+entrAutoBruto+inscAutoBruto;
+ const ingNoGomaBruto=inscManualN+trackManualN+trackAutoBruto+(f.entr||0)+(f.sponsor||0)+entrAutoBruto+inscAutoBruto;
  const ingresos=ingNoGoma+ventaNeu+merchN;
  const costoTotal=costoNeu+costoCarrera+ma.costoTotal;
  const resultado=ingresos-costoTotal;
- const ivaDebito=(esManual?(ventaBrutaNeu-ventaNeu):auto.ivaFact)+(ea.ivaFact||0)+(ia.ivaFact||0)+(ma.ivaFact||0)+(ta.ivaFact||0)+((f.insc||0)-inscManualN)+((f.track||0)-trackManualN)+((f.entr||0)-entrManualN)+((f.sponsor||0)-sponsorN);
+ const ivaDebito=(esManual?(ventaBrutaNeu-ventaNeu):auto.ivaFact)+(ea.ivaFact||0)+(ia.ivaFact||0)+(ma.ivaFact||0)+(ta.ivaFact||0)+((f.entr||0)-entrManualN)+((f.sponsor||0)-sponsorN);
  const ivaCredito=docuBruto-docu;
  const ivaSaldo=ivaDebito-ivaCredito;
  const estTotalGP3=(adm.estructura||[]).reduce((s,e)=>s+(e.valor||0)*((e.pctGP3||0)/100),0);
@@ -1898,7 +1942,7 @@ const calc=fId=>{
  const margenPct=ingresos>0?resultado/ingresos*100:0;
  const coberturaPct=costoCarrera>0?ingNoGoma/costoCarrera*100:0;
  const dependPct=costoTotal>0?utilidadNeu/costoTotal*100:0;
- return{f,costos,costoCarrera,docu,docuBruto,negro,pagoEfec,pagoTransf,totalAnticipo,saldoPendiente,ventaNeu,ventaBrutaNeu,costoNeu,utilidadNeu,unidadesNeu:auto.unidades,ingNoGoma,ingNoGomaBruto,ingresos,costoTotal,resultado,ivaDebito,ivaCredito,ivaSaldo,estTotalGP3,estFecha,contribucion,margenPct,coberturaPct,dependPct,esManual,entrAutoNeto,entrAutoBruto,entrManualN,entrUnidades:ea.unidades,entrCantVentas:ea.cantVentas,entrPorMetodo:ea.porMetodo,inscAutoNeto,inscAutoBruto,inscManualN,inscCantVentas:ia.cantVentas,inscPorMetodo:ia.porMetodo,merchAutoBruto:ma.bruto,merchAutoNeto:ma.neto,merchUnidades:ma.unidades,merchCantVentas:ma.cantVentas,costoMerch:ma.costoTotal,utilidadMerch:ma.neto-ma.costoTotal,ivaFactNeu:(esManual?(ventaBrutaNeu-ventaNeu):auto.ivaFact),ivaFactMerch:ma.ivaFact||0,factTransf:fs.fact,noFactEfec:fs.nofact,factDet:fs.detFact,noFactDet:fs.detNoFact,trackAutoNeto,trackAutoBruto,trackManualN,trackCantVentas:ta.cantVentas,trackPorMetodo:ta.porMetodo,segBruto:sa.bruto,segCantVentas:sa.cantVentas,segVentas:sa.ventas};
+ return{simpleF,f,costos,costoCarrera,docu,docuBruto,negro,pagoEfec,pagoTransf,totalAnticipo,saldoPendiente,ventaNeu,ventaBrutaNeu,costoNeu,utilidadNeu,unidadesNeu:auto.unidades,ingNoGoma,ingNoGomaBruto,ingresos,costoTotal,resultado,ivaDebito,ivaCredito,ivaSaldo,estTotalGP3,estFecha,contribucion,margenPct,coberturaPct,dependPct,esManual,entrAutoNeto,entrAutoBruto,entrManualN,entrUnidades:ea.unidades,entrCantVentas:ea.cantVentas,entrPorMetodo:ea.porMetodo,inscAutoNeto,inscAutoBruto,inscManualN,inscCantVentas:ia.cantVentas,inscPorMetodo:ia.porMetodo,merchAutoBruto:ma.bruto,merchAutoNeto:ma.neto,merchUnidades:ma.unidades,merchCantVentas:ma.cantVentas,costoMerch:ma.costoTotal,utilidadMerch:ma.neto-ma.costoTotal,ivaFactNeu:(esManual?(ventaBrutaNeu-ventaNeu):auto.ivaFact),ivaFactMerch:ma.ivaFact||0,factTransf:fs.fact,noFactEfec:fs.nofact,factDet:fs.detFact,noFactDet:fs.detNoFact,trackAutoNeto,trackAutoBruto,trackManualN,trackCantVentas:ta.cantVentas,trackPorMetodo:ta.porMetodo,segBruto:sa.bruto,segCantVentas:sa.cantVentas,segVentas:sa.ventas};
 };
 
 const setFecha=(fId,patch)=>{setAdm({...adm,fechas:{...adm.fechas,[fId]:{...adm.fechas[fId],...patch}}});};
@@ -1910,8 +1954,9 @@ const addEst=()=>{setAdm({...adm,estructura:[...adm.estructura,{id:"e"+Date.now(
 const delEst=idx=>{setAdm({...adm,estructura:adm.estructura.filter((_,i)=>i!==idx)});};
 
 const sub_label=fId=>{const c=CIRCUITOS_BASE.find(x=>x.id===fId);return c?c.num+" "+c.nombre:fId;};
-const SUBS=[["rapido","⚡ Rápido"],...CIRCUITOS_BASE.map(c=>[c.id,c.num]),["consolidado","📊 Consolidado"],["banco","🏦 Banco"]];
-const datos=CIRCUITOS_BASE.map(c=>({c,r:calc(c.id)}));
+const CT=circsDeTemp(temp);
+const SUBS=[...(temp===tempActiva?[["rapido","⚡ Rápido"]]:[]),...CT.map(c=>[c.id,c.num]),["consolidado","📊 Consolidado"],["banco","🏦 Banco"]];
+const datos=CT.map(c=>({c,r:calc(c.id)}));
 const totResultado=datos.reduce((s,d)=>s+(d.r?d.r.resultado:0),0);
 const totContribucion=datos.reduce((s,d)=>s+(d.r?d.r.contribucion:0),0);
 const totEstructura=datos.reduce((s,d)=>s+(d.r?d.r.estFecha:0),0);
@@ -1928,20 +1973,23 @@ const totFact=datos.reduce((s,d)=>s+(d.r?d.r.factTransf:0),0);
 const totNoFact=datos.reduce((s,d)=>s+(d.r?d.r.noFactEfec:0),0);
 const estTotalGP3=(adm.estructura||[]).reduce((s,e)=>s+(e.valor||0)*((e.pctGP3||0)/100),0);
 
-const cartola=adm.cartola||[];
-const addCartolaRow=()=>setAdm({...adm,cartola:[...cartola,{id:"k"+Date.now(),fecha:"",concepto:"",tipo:"in",monto:0}]});
-const setCartolaRow=(idx,patch)=>setAdm({...adm,cartola:cartola.map((r,i)=>i===idx?{...r,...patch}:r)});
-const delCartolaRow=idx=>setAdm({...adm,cartola:cartola.filter((_,i)=>i!==idx)});
-const neuTransfARS=ventas.reduce((s,v)=>s+getPagos(v).filter(p=>p.metodo==="transferencia"&&p.moneda==="ARS").reduce((a,p)=>a+(p.monto||0),0),0);
-const ingTransfManual=CIRCUITOS_BASE.reduce((s,c)=>s+((adm.fechas[c.id]&&adm.fechas[c.id].ingTransf)||0),0);
-const gastosTransfARS=CIRCUITOS_BASE.reduce((s,c)=>{const rr=calc(c.id);return s+(rr?rr.pagoTransf:0);},0);
+// Cartola propia por temporada: 2026 sigue en "cartola" (igual que hoy); 2027 en "cartola2027".
+const cartKey=temp===2026?"cartola":("cartola"+temp);
+const cartola=adm[cartKey]||[];
+const ventasT=ventas.filter(v=>tempDeId(v.circ_id)===temp);
+const addCartolaRow=()=>setAdm({...adm,[cartKey]:[...cartola,{id:"k"+Date.now(),fecha:"",concepto:"",tipo:"in",monto:0}]});
+const setCartolaRow=(idx,patch)=>setAdm({...adm,[cartKey]:cartola.map((r,i)=>i===idx?{...r,...patch}:r)});
+const delCartolaRow=idx=>setAdm({...adm,[cartKey]:cartola.filter((_,i)=>i!==idx)});
+const neuTransfARS=ventasT.reduce((s,v)=>s+getPagos(v).filter(p=>p.metodo==="transferencia"&&p.moneda==="ARS").reduce((a,p)=>a+(p.monto||0),0),0);
+const ingTransfManual=CT.reduce((s,c)=>s+((adm.fechas[c.id]&&adm.fechas[c.id].ingTransf)||0),0);
+const gastosTransfARS=CT.reduce((s,c)=>{const rr=calc(c.id);return s+(rr?rr.pagoTransf:0);},0);
 const entradasEsp=neuTransfARS+ingTransfManual;
 const netoEsperado=entradasEsp-gastosTransfARS;
 const netoReal=cartola.reduce((s,r)=>s+((r.tipo==="out"?-1:1)*(r.monto||0)),0);
 const difBanco=netoReal-netoEsperado;
-const adjuntarCartola=(ev)=>{const file=ev.target.files&&ev.target.files[0];if(!file){return;}const reader=new FileReader();reader.onload=()=>{let text="";try{const buf=new Uint8Array(reader.result);const u=new TextDecoder("utf-8",{fatal:false}).decode(buf);text=u.indexOf("\uFFFD")>=0?new TextDecoder("iso-8859-1").decode(buf):u;}catch(e){try{text=new TextDecoder("iso-8859-1").decode(new Uint8Array(reader.result));}catch(e2){text="";}}const filas=parseCartolaText(text);if(filas.length===0){alert("No pude leer movimientos de ese archivo.");return;}setAdm({...adm,cartola:filas,cartolaArchivo:file.name,cartolaFecha:new Date().toLocaleString("es-AR")});};reader.readAsArrayBuffer(file);ev.target.value="";};
-const _ventasARS=[];ventas.forEach(v=>{getPagos(v).filter(p=>p.metodo==="transferencia"&&p.moneda==="ARS").forEach(p=>{_ventasARS.push({id:v.id,piloto:v.piloto,monto:p.monto||0,fecha:v.fecha,used:false});});});
-const _gastosARS=[];CIRCUITOS_BASE.forEach(c=>{const f=adm.fechas[c.id];((f&&f.costos)||[]).forEach(it=>{if(it.pago==="transferencia"){const m=it.pagado?(it.valor||0):(it.anticipo||0);if(m>0)_gastosARS.push({nombre:it.nombre,monto:m,fecha:c.nombre,used:false});}});});
+const adjuntarCartola=(ev)=>{const file=ev.target.files&&ev.target.files[0];if(!file){return;}const reader=new FileReader();reader.onload=()=>{let text="";try{const buf=new Uint8Array(reader.result);const u=new TextDecoder("utf-8",{fatal:false}).decode(buf);text=u.indexOf("\uFFFD")>=0?new TextDecoder("iso-8859-1").decode(buf):u;}catch(e){try{text=new TextDecoder("iso-8859-1").decode(new Uint8Array(reader.result));}catch(e2){text="";}}const filas=parseCartolaText(text);if(filas.length===0){alert("No pude leer movimientos de ese archivo.");return;}setAdm({...adm,[cartKey]:filas,[cartKey+"Archivo"]:file.name,[cartKey+"Fecha"]:new Date().toLocaleString("es-AR")});};reader.readAsArrayBuffer(file);ev.target.value="";};
+const _ventasARS=[];ventasT.forEach(v=>{getPagos(v).filter(p=>p.metodo==="transferencia"&&p.moneda==="ARS").forEach(p=>{_ventasARS.push({id:v.id,piloto:v.piloto,monto:p.monto||0,fecha:v.fecha,used:false});});});
+const _gastosARS=[];CT.forEach(c=>{const f=adm.fechas[c.id];((f&&f.costos)||[]).forEach(it=>{if(it.pago==="transferencia"){const m=it.pagado?(it.valor||0):(it.anticipo||0);if(m>0)_gastosARS.push({nombre:it.nombre,monto:m,fecha:c.nombre,used:false});}});});
 const _otro=txt=>{const n=normTxt(txt);return["desanda","hauswagen","aperseg","turbodisel","deposito efvo","deposito efectivo"].some(k=>n.includes(k));};
 const _fnum=s=>{if(!s)return null;s=(""+s).trim();let m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);if(m){let y=+m[3];if(y<100)y+=2000;return y*10000+(+m[2])*100+(+m[1]);}m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);if(m)return (+m[1])*10000+(+m[2])*100+(+m[3]);return null;};
 const _match=(arr,r)=>{const rf=_fnum(r.fecha);const cands=[];arr.forEach((o,idx)=>{if(!o.used&&Math.abs(o.monto-r.monto)<1)cands.push({o,idx});});if(cands.length===0)return null;cands.sort((a,b)=>{const ad=(rf!=null&&_fnum(a.o.fecha)!=null)?Math.abs(rf-_fnum(a.o.fecha)):9e15;const bd=(rf!=null&&_fnum(b.o.fecha)!=null)?Math.abs(rf-_fnum(b.o.fecha)):9e15;return ad-bd;});const best=cands[0];arr[best.idx].used=true;return best.o;};
@@ -1955,15 +2003,25 @@ const impTotal=cruceOut.filter(x=>x.estado==="imp").reduce((s,x)=>s+x.monto,0);
 
 return(
 <div style={{display:"flex",flexDirection:"column",gap:16}}>
+ <div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}>
+   <span style={{fontSize:10,color:C.gray,letterSpacing:2,textTransform:"uppercase",fontFamily:"'Barlow Condensed',sans-serif",fontWeight:700}}>Temporada</span>
+   {TEMPORADAS.map(t=>(<button key={t} onClick={()=>elegirTemp(t)} style={{minHeight:40,padding:"6px 16px",borderRadius:10,cursor:"pointer",fontFamily:"'Barlow Condensed',sans-serif",fontSize:18,fontWeight:900,letterSpacing:1,border:`2px solid ${temp===t?(t===tempActiva?C.red:C.text):C.border2}`,background:temp===t?(t===tempActiva?C.red:C.text):"transparent",color:temp===t?"#fff":C.gray}}>{t}</button>))}
+   <span style={{fontSize:12,color:C.gray}}>{temp===tempActiva?"En curso":(temp<tempActiva?"Cerrada · solo consulta":"Próxima")} · {temp>=2027?"Solo CAV":"CAV y CCV"} · {CT.length} fechas</span>
+ </div>
+ {temp<tempActiva&&(<div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap",background:"#3a3d48",color:"#fff",borderRadius:10,padding:"10px 14px",fontSize:13}}>
+   <span style={{flex:"1 1 260px"}}>🔒 <b>Temporada {temp} {bloqueado?"cerrada · solo consulta.":"reabierta para corregir."}</b> {bloqueado?"Puedes ver y descargar todo; los cambios no se guardan.":"Los cambios se guardan como siempre. Ciérrala al terminar."}</span>
+   {bloqueado?(<Btn small color={C.orange} style={{minHeight:40}} onClick={()=>{if(window.confirm("¿Reabrir la temporada "+temp+" para corregir? Los cambios se guardarán en Google como siempre."))setAbiertaAnt(true);}}>Reabrir {temp} para corregir</Btn>):(<Btn small outline style={{minHeight:40}} onClick={()=>setAbiertaAnt(false)}>Volver a cerrar</Btn>)}
+ </div>)}
+ {bloqueado&&avisoLock>0&&(<div style={{background:C.orange+"18",border:`1px solid ${C.orange}`,color:C.text,borderRadius:8,padding:"8px 12px",fontSize:12}}>Ese cambio no se guardó: la temporada {temp} está cerrada. Toca «Reabrir {temp} para corregir» si de verdad hay que corregir algo.</div>)}
  <GuardarBar estado={admEstado} onGuardar={guardarAhora} label="administración" hora={admSavedAt}/>
  <div style={{display:"flex",gap:6,flexWrap:"wrap",alignItems:"center"}}>
    {SUBS.map(([id,lbl])=>(<button key={id} onClick={()=>setSub(id)} style={{padding:"7px 14px",borderRadius:20,cursor:"pointer",fontFamily:"'Barlow Condensed',sans-serif",fontSize:13,fontWeight:700,letterSpacing:1,border:`1px solid ${sub===id?C.red:C.border2}`,background:sub===id?C.red+"22":"transparent",color:sub===id?C.text:C.gray,whiteSpace:"nowrap"}}>{lbl}</button>))}
-   <div style={{marginLeft:"auto",display:"flex",gap:8,alignItems:"center"}}>
+   {temp===2026&&(<div style={{marginLeft:"auto",display:"flex",gap:8,alignItems:"center"}}>
      <Label>TC USD</Label>
      <input value={tc.toLocaleString("es-AR")} onChange={e=>{const x=e.target.value.replace(/[^\d]/g,"");setAdm({...adm,tc:x===""?0:parseInt(x,10)});}} style={{background:C.dark4,border:`1px solid ${C.border2}`,color:C.green,borderRadius:8,padding:"7px 10px",fontSize:13,width:90,textAlign:"right",fontFamily:"'Barlow Condensed',sans-serif",fontWeight:700,outline:"none"}}/>
      <Label>IVA %</Label>
      <input value={ivaPct} onChange={e=>{const x=e.target.value.replace(/[^\d]/g,"");setAdm({...adm,iva:x===""?0:parseInt(x,10)});}} style={{background:C.dark4,border:`1px solid ${C.border2}`,color:C.text,borderRadius:8,padding:"7px 10px",fontSize:13,width:54,textAlign:"right",fontFamily:"'Barlow Condensed',sans-serif",fontWeight:700,outline:"none"}}/>
-   </div>
+   </div>)}
  </div>
 
  {sub!=="consolidado"&&sub!=="banco"&&(()=>{const r=calc(sub);if(!r)return null;const f=r.f;return(
@@ -1980,14 +2038,14 @@ return(
            <div style={{borderTop:`1px solid ${C.border}`,paddingTop:10}}>
              <Label>💵 Dólar de ESTA fecha (TC)</Label>
              <NumInput value={f.tc||0} color={C.green} onChange={v=>setFecha(sub,{tc:v})}/>
-             <div style={{fontSize:11,color:C.gray,lineHeight:1.4,marginTop:6}}>{(f.tc&&Number(f.tc)>0)?("Esta fecha convierte los dólares a $"+Number(f.tc).toLocaleString("es-AR")+". Cambiar el dólar de otra fecha NO toca esta."):("En 0 usa el TC general ($"+tc.toLocaleString("es-AR")+"). Carga uno propio para fijar el dólar de esta fecha y que no cambie cuando muevas el general.")}</div>
+             <div style={{fontSize:11,color:C.gray,lineHeight:1.4,marginTop:6}}>{(f.tc&&Number(f.tc)>0)?("Esta fecha convierte los dólares a $"+Number(f.tc).toLocaleString("es-AR")+". Cambiar el dólar de otra fecha NO toca esta."):(temp>=2027?("Carga aquí el dólar de esta fecha. Si lo dejas en 0 usa el general ($"+tc.toLocaleString("es-AR")+"), que solo se cambia en 2026."):("En 0 usa el TC general ($"+tc.toLocaleString("es-AR")+"). Carga uno propio para fijar el dólar de esta fecha y que no cambie cuando muevas el general."))}</div>
            </div>
          </div>
        </Card>
        <Card><CardHeader>Neumáticos Pirelli (enlazado a Ventas)</CardHeader>
          <div style={{padding:12,display:"flex",flexDirection:"column",gap:10}}>
            <div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}>
-             <button onClick={()=>setFecha(sub,{neuManual:{...f.neuManual,on:!(f.neuManual&&f.neuManual.on)}})} style={{padding:"6px 12px",borderRadius:20,cursor:"pointer",fontFamily:"'Barlow Condensed',sans-serif",fontSize:12,fontWeight:700,border:`1px solid ${r.esManual?C.orange:C.green}`,background:r.esManual?C.orange+"22":C.green+"22",color:r.esManual?C.orange:C.green}}>{r.esManual?"✍ MANUAL":"🔗 AUTO (desde Ventas)"}</button>
+             {!r.simpleF&&<button onClick={()=>setFecha(sub,{neuManual:{...f.neuManual,on:!(f.neuManual&&f.neuManual.on)}})} style={{padding:"6px 12px",borderRadius:20,cursor:"pointer",fontFamily:"'Barlow Condensed',sans-serif",fontSize:12,fontWeight:700,border:`1px solid ${r.esManual?C.orange:C.green}`,background:r.esManual?C.orange+"22":C.green+"22",color:r.esManual?C.orange:C.green}}>{r.esManual?"✍ MANUAL":"🔗 AUTO (desde Ventas)"}</button>}
              <span style={{fontSize:11,color:C.gray}}>{r.esManual?"Cifras a mano":`${r.unidadesNeu} u. registradas`}</span>
            </div>
            {r.esManual?(<div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}><div><Label>Venta (neto, entra tal cual)</Label><NumInput value={f.neuManual.venta} color={C.green} onChange={v=>setFecha(sub,{neuManual:{...f.neuManual,venta:v}})}/></div><div><Label>Costo neto (sin IVA)</Label><NumInput value={f.neuManual.costo} color={C.red} onChange={v=>setFecha(sub,{neuManual:{...f.neuManual,costo:v}})}/></div></div>):(<div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}><StatBox label="Venta (auto)" value={fmtA(r.ventaBrutaNeu)} color={C.green}/><StatBox label="Costo (auto)" value={fmtA(r.costoNeu)} color={C.red}/></div>)}
@@ -2005,19 +2063,19 @@ return(
        </Card>)}
        <Card><CardHeader>Ingresos de la Fecha</CardHeader>
          <div style={{padding:12,display:"flex",flexDirection:"column",gap:10}}>
-           <div style={{fontSize:11,color:C.gray,lineHeight:1.4,marginBottom:2}}>La plata cargada a mano entra tal cual (ya neta, sin descuento). Lo de la app se calcula solo.</div>
-           <div><Label>Inscripciones — carga manual (neto, entra tal cual)</Label><NumInput value={f.insc} color={C.green} onChange={v=>setFecha(sub,{insc:v})}/></div>
+           <div style={{fontSize:11,color:C.gray,lineHeight:1.4,marginBottom:2}}>{r.simpleF?"Todo lo que se cobra en la caja (inscripciones, Track Day, entradas, neumáticos y merch) entra solo. Aquí se escribe solo lo que NO pasa por la caja: entradas online y sponsors.":"La plata cargada a mano entra tal cual (ya neta, sin descuento). Lo de la app se calcula solo."}</div>
+           {!r.simpleF&&<div><Label>Inscripciones — carga manual (neto, entra tal cual)</Label><NumInput value={f.insc} color={C.green} onChange={v=>setFecha(sub,{insc:v})}/></div>}
            {r.inscCantVentas>0&&(<div style={{display:"flex",justifyContent:"space-between",alignItems:"center",background:C.dark4,border:`1px solid ${C.yellow}55`,borderRadius:8,padding:"9px 12px"}}><div style={{minWidth:0}}><div style={{fontSize:12,fontWeight:700,color:C.text}}>📋 Inscripciones pagadas en la app</div><div style={{fontSize:10,color:C.gray}}>{r.inscCantVentas} piloto(s) · automático</div></div><span style={{fontFamily:"'Barlow Condensed',sans-serif",fontWeight:900,color:C.yellow,fontSize:16}}>{fmtA(r.inscAutoBruto)}</span></div>)}
-           <div><Label>Track Day (neto, manual)</Label><NumInput value={f.track} color={C.green} onChange={v=>setFecha(sub,{track:v})}/></div>
+           {!r.simpleF&&<div><Label>Track Day (neto, manual)</Label><NumInput value={f.track} color={C.green} onChange={v=>setFecha(sub,{track:v})}/></div>}
            {r.trackCantVentas>0&&(<div style={{display:"flex",justifyContent:"space-between",alignItems:"center",background:C.dark4,border:`1px solid ${C.orange}55`,borderRadius:8,padding:"9px 12px"}}><div style={{minWidth:0}}><div style={{fontSize:12,fontWeight:700,color:C.text}}>🏁 Track Day (piloto, automático)</div><div style={{fontSize:10,color:C.gray}}>{r.trackCantVentas} piloto(s) · automático desde Inscripciones</div></div><span style={{fontFamily:"'Barlow Condensed',sans-serif",fontWeight:900,color:C.orange,fontSize:16}}>{fmtA(r.trackAutoBruto)}</span></div>)}
            {r.segCantVentas>0&&(<div style={{display:"flex",justifyContent:"space-between",alignItems:"center",background:C.dark4,border:"1px dashed #2b8fd0",borderRadius:8,padding:"9px 12px"}}><div style={{minWidth:0}}><div style={{fontSize:12,fontWeight:700,color:C.text}}>🛡 Seguros cobrados (por cuenta de CAMOD)</div><div style={{fontSize:10,color:C.gray}}>{r.segCantVentas} piloto(s) · NO suma a los ingresos de GP3</div></div><span style={{fontFamily:"'Barlow Condensed',sans-serif",fontWeight:900,color:"#2b8fd0",fontSize:16}}>{fmtA(r.segBruto)}</span></div>)}
-           <div><Label>Entradas / Público — carga manual (neto, entra tal cual)</Label><NumInput value={f.entr} color={C.green} onChange={v=>setFecha(sub,{entr:v})}/></div>
+           <div><Label>{r.simpleF?"Entradas online (Tickit) — solo lo que NO se cobra en la caja (neto)":"Entradas / Público — carga manual (neto, entra tal cual)"}</Label><NumInput value={f.entr} color={C.green} onChange={v=>setFecha(sub,{entr:v})}/></div>
            {r.entrCantVentas>0&&(<div style={{display:"flex",justifyContent:"space-between",alignItems:"center",background:C.dark4,border:`1px solid ${C.green}55`,borderRadius:8,padding:"9px 12px"}}><div style={{minWidth:0}}><div style={{fontSize:12,fontWeight:700,color:C.text}}>🎫 Entradas vendidas en la app</div><div style={{fontSize:10,color:C.gray}}>{r.entrCantVentas} venta(s) · {r.entrUnidades} entrada(s) · automático</div></div><span style={{fontFamily:"'Barlow Condensed',sans-serif",fontWeight:900,color:C.green,fontSize:16}}>{fmtA(r.entrAutoBruto)}</span></div>)}
            <div><Label>Sponsor (neto, entra tal cual)</Label><NumInput value={f.sponsor} color={C.green} onChange={v=>setFecha(sub,{sponsor:v})}/></div>
            <div style={{display:"flex",justifyContent:"space-between",paddingTop:8,borderTop:`1px solid ${C.border}`}}><span style={{color:C.gray,fontSize:13}}>Subtotal (sin goma ni merch)</span><span style={{fontFamily:"'Barlow Condensed',sans-serif",fontWeight:900,color:C.green,fontSize:16}}>{fmtA(r.ingNoGoma)}</span></div>
          </div>
        </Card>
-       <Card><CardHeader>💳 Facturación automática (por método de pago)</CardHeader>
+       {!r.simpleF&&(<Card><CardHeader>💳 Facturación automática (por método de pago)</CardHeader>
          <div style={{padding:12,display:"flex",flexDirection:"column",gap:10}}>
            <div style={{fontSize:11,color:C.gray,lineHeight:1.4}}>Regla: lo cobrado por <b>transferencia</b> se factura siempre, y también lo cobrado en <b>efectivo cuando el cliente pidió factura</b>. El resto (efectivo y dólar sin factura) no se factura. Se calcula solo con todos los cobros de la fecha.</div>
            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
@@ -2034,7 +2092,7 @@ return(
            </div>
            <div style={{display:"flex",justifyContent:"space-between",paddingTop:8,borderTop:`1px solid ${C.border}`}}><span style={{color:C.gray,fontSize:13}}>Total cobrado en la fecha</span><span style={{fontFamily:"'Barlow Condensed',sans-serif",fontWeight:900,color:C.text,fontSize:16}}>{fmtA(r.factTransf+r.noFactEfec)}</span></div>
          </div>
-       </Card>
+       </Card>)}
        {(()=>{
          // 📋 PARA FACTURAR de ESTA fecha — transferencias + efectivo con factura pedida.
          // Con los datos de cada uno (CUIT, razón social) y descarga en Excel para el contador.
@@ -2120,7 +2178,7 @@ return(
  {sub==="rapido"&&(()=>{
    // Solo muestra: todo sale de calc() (lo mismo que cada fecha y el Consolidado) y de la lista de preinscritos.
    const act=eventoActivo||"f1";const c=CIRCUITOS_BASE.find(x=>x.id===act);const r=calc(act);
-   const ins=(rapInsc||[]).filter(p=>(p.circ_id===act)||(c&&p.circuito===c.nombre));
+   const ins=inscDeFecha(rapInsc||[],act);
    const porCat={};ins.forEach(p=>{const k=String(p.categoria||p.cat||"").trim();if(k)porCat[k]=(porCat[k]||0)+1;});
    const cats=Object.entries(porCat).sort((a,b)=>b[1]-a[1]);
    const fr=(a,b)=>{try{const M=["Ene","Feb","Mar","Abr","May","Jun","Jul","Ago","Sep","Oct","Nov","Dic"];const da=new Date(a+"T12:00:00"),db=new Date(b+"T12:00:00");return da.getDate()+" al "+db.getDate()+" "+M[db.getMonth()];}catch(e){return "";}};
@@ -2180,7 +2238,7 @@ return(
      </div>
      <Card style={{border:`2px solid ${totContribucion>=0?C.green:C.red}`}}>
        <div style={{padding:20,textAlign:"center"}}>
-         <div style={{fontFamily:"'Barlow Condensed',sans-serif",fontSize:12,letterSpacing:3,color:C.gray,textTransform:"uppercase"}}>Contribución final del campeonato (7 fechas)</div>
+         <div style={{fontFamily:"'Barlow Condensed',sans-serif",fontSize:12,letterSpacing:3,color:C.gray,textTransform:"uppercase"}}>Contribución final del campeonato {temp} ({CT.length} fechas)</div>
          <div style={{fontFamily:"'Barlow Condensed',sans-serif",fontSize:48,fontWeight:900,color:totContribucion>=0?C.green:C.red,letterSpacing:-2,lineHeight:1.1,margin:"6px 0"}}>{fmtA(totContribucion)}</div>
          <div style={{fontSize:13,color:C.gray,maxWidth:560,margin:"0 auto",lineHeight:1.5}}>{totContribucion>=0?"La operación deja excedente después de cubrir la estructura.":"Tras la estructura el resultado es negativo: hay que mejorar márgenes o ingresos por fecha."}</div>
        </div>
@@ -2227,7 +2285,7 @@ return(
        <div style={{padding:12,display:"flex",flexDirection:"column",gap:10}}>
          <div style={{fontSize:11,color:C.gray,lineHeight:1.4}}>Baja la cartola de movimientos (Excel/CSV) y adjúntala. La app la cruza con tus ventas y gastos.</div>
          <label style={{display:"inline-flex",alignItems:"center",justifyContent:"center",gap:8,cursor:"pointer",padding:"14px 20px",borderRadius:10,border:`2px dashed ${C.green}`,background:C.green+"11",color:C.green,fontFamily:"'Barlow Condensed',sans-serif",fontWeight:700,fontSize:15,letterSpacing:1,textTransform:"uppercase"}}>📎 Adjuntar cartola<input type="file" accept=".xls,.xlsx,.csv,.txt,text/csv,application/vnd.ms-excel" style={{display:"none"}} onChange={adjuntarCartola}/></label>
-         {adm.cartolaArchivo&&(<div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap",background:C.dark4,border:`1px solid ${C.border}`,borderRadius:8,padding:"8px 12px"}}><span style={{fontSize:18}}>📄</span><div style={{flex:1,minWidth:0}}><div style={{fontSize:13,fontWeight:700}}>{adm.cartolaArchivo}</div><div style={{fontSize:11,color:C.gray}}>{cartola.length} movimientos · {adm.cartolaFecha||""}</div></div><button onClick={()=>setAdm({...adm,cartola:[],cartolaArchivo:"",cartolaFecha:""})} style={{background:"transparent",border:`1px solid ${C.border2}`,color:C.gray,borderRadius:6,padding:"5px 10px",cursor:"pointer",fontSize:11,fontFamily:"'Barlow Condensed',sans-serif",fontWeight:700}}>Quitar</button></div>)}
+         {adm[cartKey+"Archivo"]&&(<div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap",background:C.dark4,border:`1px solid ${C.border}`,borderRadius:8,padding:"8px 12px"}}><span style={{fontSize:18}}>📄</span><div style={{flex:1,minWidth:0}}><div style={{fontSize:13,fontWeight:700}}>{adm[cartKey+"Archivo"]}</div><div style={{fontSize:11,color:C.gray}}>{cartola.length} movimientos · {adm[cartKey+"Fecha"]||""}</div></div><button onClick={()=>setAdm({...adm,[cartKey]:[],[cartKey+"Archivo"]:"",[cartKey+"Fecha"]:""})} style={{background:"transparent",border:`1px solid ${C.border2}`,color:C.gray,borderRadius:6,padding:"5px 10px",cursor:"pointer",fontSize:11,fontFamily:"'Barlow Condensed',sans-serif",fontWeight:700}}>Quitar</button></div>)}
        </div>
      </Card>
      <Card><CardHeader>Cartola del Banco</CardHeader>
@@ -2960,7 +3018,7 @@ const [modo,setModo]=useState(null);
 const [mostrarAccesos,setMostrarAccesos]=useState(!!APP_ENTRADA);
 const [verTodos,setVerTodos]=useState(false);
 const [admInicio,setAdmInicio]=useState(null);
-useEffect(()=>{try{document.title=APP_ENTRADA==="moto4"?"Moto4 Caja":APP_ENTRADA==="admin"?"GP3 Admin":"GP3 Sports LATAM — CAV 2026";}catch(e){}},[]);
+useEffect(()=>{try{document.title=APP_ENTRADA==="moto4"?"Moto4 Caja":APP_ENTRADA==="admin"?"GP3 Admin":("GP3 Sports LATAM — CAV "+tempDeId(getCircuitoActivo().id));}catch(e){}},[]);
 const [pinVendedor,setPinVendedor]=useState("");
 const [pinErrorVendedor,setPinErrorVendedor]=useState(false);
 const [pinAdmin,setPinAdmin]=useState("");
@@ -3399,7 +3457,7 @@ const cerrarDia=async(abiertasHoy,vendedorLabel,fechaDia)=>{
  const tot={};let units=0;const metodos={};
  abiertasHoy.forEach(v=>{units+=v.total_unidades||0;getPagos(v).forEach(p=>{const k=p.metodo||"otro";if(k!=="pendiente")tot[p.moneda]=(tot[p.moneda]||0)+p.monto;if(!metodos[k])metodos[k]={usd:0,ars:0,cnt:0};if(p.moneda==="USD")metodos[k].usd+=p.monto;else metodos[k].ars+=p.monto;metodos[k].cnt++;});});
  let inscritos=0;
- try{const r=await fetch(SHEETS_URL+"?tipo=inscripciones&t="+Date.now());const j=await r.json();const arr=Array.isArray(j)?j:(j.inscripciones||j.data||[]);const evx=CIRCUITOS_BASE.find(c=>c.id===eventoActivo);inscritos=arr.filter(p=>(p.circ_id===eventoActivo)||(evx&&p.circuito===evx.nombre)).length;}catch(e){}
+ try{const r=await fetch(SHEETS_URL+"?tipo=inscripciones&t="+Date.now());const j=await r.json();const arr=Array.isArray(j)?j:(j.inscripciones||j.data||[]);inscritos=inscDeFecha(arr,eventoActivo).length;}catch(e){}
  const evx=CIRCUITOS_BASE.find(c=>c.id===eventoActivo);
  const cierre={id:Date.now(),fecha:fechaDia||HOY,hora:new Date().toLocaleTimeString("es-AR"),evento:evx?evx.nombre:eventoActivo,circ_id:eventoActivo,vendedor:vendedorLabel||(isAdmin?"Administración":"Francisca"),totales:tot,unidades:units,numVentas:abiertasHoy.length,metodos,inscritos,ids:abiertasHoy.map(v=>v.id)};
  setCierresDia([cierre,...cierresDia]);
@@ -3417,7 +3475,7 @@ const cerrarEvento=async(targetId)=>{
  const tot={};let units=0;const metodos={};
  abiertas.forEach(v=>{units+=v.total_unidades||0;getPagos(v).forEach(p=>{const k=p.metodo||"otro";if(k!=="pendiente")tot[p.moneda]=(tot[p.moneda]||0)+p.monto;if(!metodos[k])metodos[k]={usd:0,ars:0,cnt:0};if(p.moneda==="USD")metodos[k].usd+=p.monto;else metodos[k].ars+=p.monto;metodos[k].cnt++;});});
  let inscritos=0;
- try{const r=await fetch(SHEETS_URL+"?tipo=inscripciones&t="+Date.now());const j=await r.json();const arr=Array.isArray(j)?j:(j.inscripciones||j.data||[]);inscritos=arr.filter(p=>(p.circ_id===tid)||(evx&&p.circuito===nombre)).length;}catch(e){}
+ try{const r=await fetch(SHEETS_URL+"?tipo=inscripciones&t="+Date.now());const j=await r.json();const arr=Array.isArray(j)?j:(j.inscripciones||j.data||[]);inscritos=(tempDeId(tid)>=2027?inscDeFecha(arr,tid):arr.filter(p=>(p.circ_id===tid)||(evx&&p.circuito===nombre))).length;}catch(e){}
  const cierre={id:Date.now(),fecha:HOY,hora:new Date().toLocaleTimeString("es-AR"),evento:nombre,circ_id:tid,vendedor:isAdmin?"Administración":"Francisca",tipo:"evento",totales:tot,unidades:units,numVentas:abiertas.length,metodos,inscritos,ids:abiertas.map(v=>v.id)};
  setCierresDia([cierre,...cierresDia]);
  syncSheets("cierre_dia",{cierre});
@@ -3676,6 +3734,7 @@ const ventaSeguro=(pilot,pagosClean,total,moneda,extra,fechaDia)=>{
  return {id:nuevoIdVenta(),tipo_venta:"seguro",circ_id:circId,fecha:fechaDia||HOY,piloto:nombre,num_piloto:pilot.numero||"",categoria:cat,email_cliente:pilot.email||"",tipo_factura:"CF",cuit:"",empresa:"",metodo:encodeMetodo(pagosClean,moneda),moneda,pagos:pagosClean,items:[{prod_id:pid,cantidad:1,precio_unit:total,total}],total_monto:total,total_unidades:1};
 };
 const registrarSeguro=async(pilot,pagosClean,total,moneda,extra={})=>{
+ if(_esTempId(pilot&&pilot.circ_id)){alert("Elige la fecha (1ª, 2ª…) antes de cobrar.");return;}
  const nuevaVenta=ventaSeguro(pilot,pagosClean,total,moneda,extra);const nombre=nuevaVenta.piloto;
  setVentas(prev=>[nuevaVenta,...prev]);
  setPending(prev=>[nuevaVenta,...prev]);
@@ -3711,6 +3770,7 @@ const trackPagadas=useMemo(()=>{const m={};ventas.filter(v=>v.tipo_venta==="trac
 // Track bonificado (11-nov-2026): el motivo viaja en la columna Empresa ("Bonificado: <motivo>").
 const empresaTrack=(pagosClean,extra)=>{const bon=Array.isArray(pagosClean)&&pagosClean[0]&&pagosClean[0].metodo==="bonificado";if(!bon)return "";const mo=((extra&&extra.motivo)||"").trim();return mo?("Bonificado: "+mo):"Bonificado";};
 const registrarTrackDay=async(pilot,pagosClean,total,moneda,extra={})=>{
+ if(_esTempId(pilot&&pilot.circ_id)){alert("Elige la fecha (1ª, 2ª…) antes de cobrar.");return;}
  const cat=pilot.categoria||"";
  const circId=pilot.circ_id||(CIRCUITOS_BASE.find(c=>c.nombre===pilot.circuito)?.id)||eventoActivo;
  const nombre=((pilot.nombre||"")+" "+(pilot.apellido||"")).trim()||"—";
@@ -3758,6 +3818,7 @@ const registrarPreinscripcion=(d)=>{
  boom("✓ Piloto cargado como preinscripción — "+((d.nombre||"")+" "+(d.apellido||"")).trim());
 };
 const registrarInscripcion=async(pilot,pagosClean,total,moneda,extra={})=>{
+ if(_esTempId(pilot&&pilot.circ_id)){alert("Elige la fecha (1ª, 2ª…) antes de cobrar.");return;}
  const cat=pilot.categoria||"";
  const circId=pilot.circ_id||(CIRCUITOS_BASE.find(c=>c.nombre===pilot.circuito)?.id)||eventoActivo;
  const nombre=((pilot.nombre||"")+" "+(pilot.apellido||"")).trim()||"—";
@@ -4060,7 +4121,7 @@ if(!modo)return(
    <div style={{position:"fixed",top:0,left:0,right:0,height:3,background:`linear-gradient(90deg,${C.red},#ff6b6b,${C.red})`}}/>
    <div className="slide-up" style={{textAlign:"center",display:"flex",flexDirection:"column",alignItems:"center",gap:12}}>
      <Logo size="lg"/>
-     <span style={{fontFamily:"'Barlow Condensed',sans-serif",fontSize:11,letterSpacing:4,color:C.red,textTransform:"uppercase",fontWeight:700}}>{APP_ENTRADA==="moto4"&&!verTodos?"Mobil Moto4 Latin Cup · Finanzas":"CAV — Campeonato Argentino de Velocidad 2026"}</span>
+     <span style={{fontFamily:"'Barlow Condensed',sans-serif",fontSize:11,letterSpacing:4,color:C.red,textTransform:"uppercase",fontWeight:700}}>{APP_ENTRADA==="moto4"&&!verTodos?"Mobil Moto4 Latin Cup · Finanzas":("CAV — Campeonato Argentino de Velocidad "+tempDeId(eventoActivo))}</span>
    </div>
    {!mostrarAccesos?(<div style={{display:"flex",flexDirection:"column",alignItems:"center",gap:12}}><Btn color={C.red} onClick={()=>setMostrarAccesos(true)} style={{padding:"15px 60px",fontSize:19,letterSpacing:4}}>ENTRAR</Btn><span style={{fontSize:11,color:C.gray2,letterSpacing:2,textTransform:"uppercase"}}>Elige tu modo de acceso</span></div>):(
    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(200px,1fr))",gap:14,width:"100%",maxWidth:760}}>
@@ -4146,7 +4207,7 @@ return(
                {isAdmin&&(<div style={{display:"flex",alignItems:"center",gap:6,flexWrap:"wrap",marginTop:8}}><Label>Forzar evento:</Label><select value={eventoForzado} onChange={e=>forzarEvento(e.target.value)} style={{background:C.dark4,border:`1px solid ${C.border2}`,color:C.text,borderRadius:8,padding:"7px 10px",fontSize:13,outline:"none",fontFamily:"'Barlow',sans-serif"}}><option value="">Automático</option>{CIRCUITOS_BASE.map(c=>(<option key={c.id} value={c.id}>{c.num} {c.nombre}</option>))}</select>{eventoForzado&&<Btn small outline onClick={()=>forzarEvento("")}>🔄 Auto</Btn>}</div>)}
              </div>
              <div style={{padding:12,display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(160px,1fr))",gap:8}}>
-               {circuitos.map(c=>(<button key={c.id} onClick={()=>setForm(f=>({...f,circ_id:c.id,fecha:c.inicio}))} style={{padding:"10px 12px",borderRadius:8,cursor:"pointer",textAlign:"left",border:`1px solid ${form.circ_id===c.id?C.red:(c.id===eventoActivo?C.green:C.border)}`,background:form.circ_id===c.id?"rgba(232,0,29,.1)":C.dark4,transition:"all .2s"}}><div style={{fontFamily:"'Barlow Condensed',sans-serif",fontSize:10,color:form.circ_id===c.id?C.red:C.gray,fontWeight:700,letterSpacing:1}}>{c.num}</div><div style={{fontFamily:"'Barlow Condensed',sans-serif",fontSize:14,fontWeight:700,color:C.text,marginTop:2,lineHeight:1.2}}>{c.nombre}</div><div style={{fontSize:10,color:C.gray,marginTop:4}}>{c.inicio}</div>{c.id===eventoActivo&&<div style={{fontSize:9,color:C.green,fontWeight:700,marginTop:2,letterSpacing:1}}>● ACTIVO</div>}</button>))}
+               {circuitos.filter(c=>TEMP_DE(c)===tempDeId(eventoActivo)||c.id===form.circ_id).map(c=>(<button key={c.id} onClick={()=>setForm(f=>({...f,circ_id:c.id,fecha:c.inicio}))} style={{padding:"10px 12px",borderRadius:8,cursor:"pointer",textAlign:"left",border:`1px solid ${form.circ_id===c.id?C.red:(c.id===eventoActivo?C.green:C.border)}`,background:form.circ_id===c.id?"rgba(232,0,29,.1)":C.dark4,transition:"all .2s"}}><div style={{fontFamily:"'Barlow Condensed',sans-serif",fontSize:10,color:form.circ_id===c.id?C.red:C.gray,fontWeight:700,letterSpacing:1}}>{c.num}</div><div style={{fontFamily:"'Barlow Condensed',sans-serif",fontSize:14,fontWeight:700,color:C.text,marginTop:2,lineHeight:1.2}}>{c.nombre}</div><div style={{fontSize:10,color:C.gray,marginTop:4}}>{c.inicio}</div>{c.id===eventoActivo&&<div style={{fontSize:9,color:C.green,fontWeight:700,marginTop:2,letterSpacing:1}}>● ACTIVO</div>}</button>))}
              </div>
            </Card>
            <Card><CardHeader>Piloto</CardHeader>
@@ -4518,7 +4579,7 @@ return(
              {misHoy.length===0?<div style={{textAlign:"center",color:C.gray,padding:"20px 0"}}>Sin ventas hoy.</div>:misHoy.map((v,i)=>{const c=CIRCUITOS_BASE.find(x=>x.id===v.circ_id);const esPend=getPagos(v).some(p=>p.metodo==="pendiente");return(<div key={v.id||i} style={{background:C.dark4,border:`1px solid ${esPend?C.orange:C.border}`,borderRadius:8,padding:"10px 12px"}}><div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8,flexWrap:"wrap"}}><div><span style={{color:C.red,fontFamily:"'Barlow Condensed',sans-serif",fontWeight:900,marginRight:6}}>#{v.num_piloto||"—"}</span><span style={{fontWeight:700}}>{v.piloto}</span>{esPend&&<Badge small color={C.orange}>⏳ pendiente</Badge>}<div style={{fontSize:11,color:C.gray}}>{c?.nombre} · {v.total_unidades} u.</div><div style={{fontSize:10,color:C.gray2,marginTop:2}}>💰 {getPagos(v).map(pg=>metLabel(pg.metodo)+" "+fmt(pg.monto,pg.moneda)).join("  +  ")}</div></div><span style={{fontFamily:"'Barlow Condensed',sans-serif",fontWeight:900,color:C.green,fontSize:16}}>{fmt(v.total_monto,v.moneda)}</span></div></div>);})}
            </div>
          </Card>
-         <PendientesPago ventas={ventas.filter(v=>esNeu(v)&&circuitos.some(c=>c.id===v.circ_id))} onCobrar={marcarPagada} onBorrar={borrarVentaPendiente}/>
+         <PendientesPago ventas={ventas.filter(v=>esNeu(v)&&CIRCUITOS_BASE.some(c=>c.id===v.circ_id))} onCobrar={marcarPagada} onBorrar={borrarVentaPendiente}/>
        </div>);
      })()}
 
@@ -4765,7 +4826,7 @@ return(
 
    </main>
    <footer style={{background:C.dark2,borderTop:`1px solid ${C.border}`,padding:"10px 16px",textAlign:"center",flexShrink:0}}>
-     <span style={{fontSize:10,color:C.gray2,letterSpacing:2,textTransform:"uppercase",fontFamily:"'Barlow Condensed',sans-serif"}}>GP3 Sports LATAM · CAV 2026 · Pirelli</span>
+     <span style={{fontSize:10,color:C.gray2,letterSpacing:2,textTransform:"uppercase",fontFamily:"'Barlow Condensed',sans-serif"}}>GP3 Sports LATAM · CAV {tempDeId(eventoActivo)} · Pirelli</span>
    </footer>
  </div></>
 );
