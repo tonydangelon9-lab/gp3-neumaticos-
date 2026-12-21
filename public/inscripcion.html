@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
-<title>Preinscripción Gran Final San Juan Villicum 2026 — GP3 Sport</title>
+<title>Preinscripción Temporada 2027 — GP3 Sport</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Staatliches&family=Red+Hat+Display:ital,wght@0,400;0,500;0,600;0,700;1,500;1,600&display=swap" rel="stylesheet">
 <style>
@@ -46,6 +46,8 @@ select{appearance:none;background-image:url("data:image/svg+xml;utf8,<svg xmlns=
 .opt .info .nom{font-family:'Staatliches',sans-serif;font-size:17px;font-weight:400;line-height:1.1;}
 .opt .info .dia{font-size:11px;color:var(--gray);}
 .dospzo{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.trespzo{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;}
+.trespzo .bool{padding:14px 6px;}
 .bool{padding:14px;border-radius:12px;cursor:pointer;text-align:center;border:1.5px solid var(--line);background:var(--panel2);font-family:'Staatliches',sans-serif;font-weight:400;font-size:16px;letter-spacing:.5px;color:var(--gray);transition:all .15s;}
 .bool.sel{border-color:var(--black);background:var(--black);color:#fff;}
 .err{font-size:12px;color:var(--red);font-weight:600;margin-top:2px;display:none;}
@@ -72,6 +74,24 @@ select{appearance:none;background-image:url("data:image/svg+xml;utf8,<svg xmlns=
 .fed-strip .fed-label{font-size:9px;color:var(--gray2);letter-spacing:2px;text-transform:uppercase;font-weight:700;}
 .fed-strip .fed-logos{display:flex;align-items:center;justify-content:center;gap:22px;flex-wrap:wrap;}
 .fed-strip .fed-logos img{max-height:26px;max-width:110px;object-fit:contain;filter:grayscale(1);opacity:.7;}
+/* Neumáticos Pirelli por categoría (temporada 2027) */
+.neu-list{display:flex;flex-direction:column;gap:8px;}
+.neu-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 12px;border:1.5px solid var(--line);border-radius:12px;background:var(--panel2);}
+.neu-row.on{border-color:var(--black);background:#fff;}
+.neu-row .neu-med{font-family:'Staatliches',sans-serif;font-size:17px;line-height:1.1;letter-spacing:.3px;}
+.neu-row .neu-pos{font-size:11px;color:var(--gray);font-weight:600;letter-spacing:.5px;text-transform:uppercase;}
+.neu-step{display:flex;align-items:center;gap:6px;flex-shrink:0;}
+.neu-step button{width:44px;height:44px;border-radius:50%;border:1.5px solid var(--line);background:#fff;font-size:20px;line-height:1;cursor:pointer;color:var(--black);font-family:'Red Hat Display',sans-serif;}
+.neu-step button:disabled{opacity:.35;cursor:default;}
+.neu-step .neu-n{min-width:26px;text-align:center;font-family:'Staatliches',sans-serif;font-size:20px;}
+.neu-mas{background:none;border:none;color:var(--red);font-weight:700;font-size:13px;cursor:pointer;padding:6px 0;text-align:left;font-family:'Red Hat Display',sans-serif;}
+.neu-none{display:flex;align-items:center;gap:10px;padding:12px;border:1.5px dashed var(--gray2);border-radius:12px;cursor:pointer;font-size:14px;}
+.neu-none.sel{border-style:solid;border-color:var(--black);background:#fff;}
+.neu-none .check{width:22px;height:22px;border-radius:6px;border:2px solid var(--line);flex-shrink:0;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:900;font-size:13px;}
+.neu-none.sel .check{background:var(--black);border-color:var(--black);}
+.neu-list.hidden,.neu-resumen.hidden,.neu-mas.hidden{display:none;}
+.neu-otras-t{font-size:10px;color:var(--gray);letter-spacing:1.5px;text-transform:uppercase;font-weight:700;margin:6px 0 0;}
+.neu-resumen{font-size:13px;color:var(--black);background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;line-height:1.5;}
 </style>
 </head>
 <body>
@@ -81,9 +101,8 @@ select{appearance:none;background-image:url("data:image/svg+xml;utf8,<svg xmlns=
 <div class="logo-primary"><img src="gp3-logo.png" alt="GP3 Sports LATAM" onerror="this.style.display='none';"></div>
 <div class="logo-badges">
 <div class="logo-badge"><img src="cav-logo.png" alt="CAV" onerror="this.parentElement.style.display='none';"></div>
-<div class="logo-badge"><img src="ccv-logo.png" alt="CCV" onerror="this.parentElement.style.display='none';"></div>
 </div>
-<div class="subt">CAV / CCV — Chile × Argentina · Gran Final San Juan Villicum 2026</div>
+<div class="subt">CAV — Campeonato Argentino de Velocidad · Temporada 2027</div>
 <div class="titulo">Preinscripción de Pilotos</div>
 </div>
 
@@ -96,12 +115,14 @@ select{appearance:none;background-image:url("data:image/svg+xml;utf8,<svg xmlns=
 <div class="card-h"><div class="bar"></div><span>Datos del Piloto</span></div>
 <div class="card-b">
 <div>
-<label class="lbl">¿En qué campeonato compites? <span class="req">*</span></label>
-<div class="dospzo">
-<div class="bool" id="camp_cav" onclick="setCampeonato('CAV')">CAV</div>
-<div class="bool" id="camp_ccv" onclick="setCampeonato('CCV')">CCV</div>
+<label class="lbl">¿De qué país eres? <span class="req">*</span></label>
+<div class="trespzo" role="radiogroup" aria-label="País">
+<div class="bool" id="pais_ar" role="radio" tabindex="0" aria-checked="false" onclick="setPais('Argentina')">Argentina</div>
+<div class="bool" id="pais_cl" role="radio" tabindex="0" aria-checked="false" onclick="setPais('Chile')">Chile</div>
+<div class="bool" id="pais_ot" role="radio" tabindex="0" aria-checked="false" onclick="setPais('Otro')">Otro país</div>
 </div>
-<div class="err" id="e_campeonato">Elige en qué campeonato compites</div>
+<div class="err" id="e_pais">Elige tu país</div>
+<div id="blockPaisOtro" class="hidden" style="margin-top:10px"><input id="pais_otro" type="text" aria-label="País" placeholder="¿Cuál? Ej: Uruguay"><div class="err" id="e_pais_otro">Escribe tu país</div></div>
 </div>
 <div class="row2">
 <div><label class="lbl">Nombre <span class="req">*</span></label><input id="nombre" type="text" placeholder="Nombre"><div class="err" id="e_nombre">Falta el nombre</div></div>
@@ -112,7 +133,7 @@ select{appearance:none;background-image:url("data:image/svg+xml;utf8,<svg xmlns=
 <div><label class="lbl">Fecha de nacimiento <span class="req">*</span></label><input id="nacimiento" type="date"><div class="err" id="e_nacimiento">Falta la fecha</div></div>
 </div>
 <div class="row2">
-<div><label class="lbl">Provincia <span class="req">*</span></label><input id="provincia" type="text" placeholder="Provincia"><div class="err" id="e_provincia">Falta la provincia</div></div>
+<div><label class="lbl" id="lblProvincia">Provincia <span class="req">*</span></label><input id="provincia" type="text" placeholder="Provincia"><div class="err" id="e_provincia">Falta la provincia</div></div>
 <div><label class="lbl">Localidad <span class="req">*</span></label><input id="localidad" type="text" placeholder="Localidad"><div class="err" id="e_localidad">Falta la localidad</div></div>
 </div>
 <div><label class="lbl">Domicilio <span class="req">*</span></label><input id="domicilio" type="text" placeholder="Calle y número"><div class="err" id="e_domicilio">Falta el domicilio</div></div>
@@ -157,42 +178,39 @@ select{appearance:none;background-image:url("data:image/svg+xml;utf8,<svg xmlns=
 </div>
 
 <div class="card hidden" id="paso3">
-<div class="card-h"><div class="bar"></div><span>Fecha de la carrera</span></div>
+<div class="card-h"><div class="bar"></div><span>Temporada y neumáticos</span></div>
 <div class="card-b">
-<label class="lbl">Vas a correr en <span class="req">*</span></label>
+<label class="lbl">Te preinscribes para</label>
 <div class="evento-fijo">
 <div class="ico">🏁</div>
 <div>
-<div class="ef-num" id="efNum">Elige tu campeonato en el Paso 1</div>
-<div class="ef-nom">San Juan Villicum · Gran Final</div>
-<div class="ef-dia">Jueves 12 (Track Day) · Carrera 13 al 15 de noviembre 2026</div>
+<div class="ef-num" id="efNum">CAV 2027</div>
+<div class="ef-nom">Temporada 2027</div>
+<div class="ef-dia">El calendario 2027 se informa en nuestras redes · Los valores se informarán más adelante</div>
 </div>
-</div>
-<div class="valores" style="border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--panel2);font-size:13px;line-height:1.55">
-<div class="lbl" style="margin-bottom:4px">Valores de la fecha · se pagan en el circuito</div>
-<div>GP3 (Amateur / Promocional / Experto): <b>$350.000</b></div>
-<div>SBK · Sportbike · 600 SSP: <b>$560.000</b></div>
-<div>Segunda categoría: <b>50%</b> del valor de esa categoría</div>
-<div>Track Day jueves 12 (desde las 10:30): <b>$300.000</b> + seguro (lo cobra CAMOD)</div>
 </div>
 <div id="blockJueves" style="margin-top:6px;">
-<label class="lbl">¿Vas a hacer el Track Day del jueves 12? <span class="req">*</span></label>
+<div id="blockTrackDay" style="display:none">
+<label class="lbl">¿Vas a hacer el Track Day del jueves? <span class="req">*</span></label>
 <div class="dospzo">
 <div class="bool" id="jue_si" onclick="setJueves('Sí')">SÍ, entreno el jueves</div>
 <div class="bool" id="jue_no" onclick="setJueves('No')">No, solo la carrera</div>
 </div>
+</div>
 <div class="err" id="e_jueves">Indica si haces el Track Day del jueves</div>
 
-        <div style="margin-top:22px;border-top:1px dashed #d2d5e0;padding-top:18px">
-          <label class="lbl">¿Quieres un juego de neumáticos Pirelli de lluvia?</label>
-          <div style="font-size:12px;color:var(--gray);margin:-2px 0 10px">Opcional. Si marcas que sí, te lo dejamos reservado en el circuito. Se paga en caja junto con la inscripción, no ahora.</div>
-          <div class="dospzo">
-            <div class="bool" id="lluvia_si" onclick="setLluvia('Sí')">SÍ, quiero</div>
-            <div class="bool" id="lluvia_no" onclick="setLluvia('No')">No, gracias</div>
-          </div>
+        <div id="blockNeumaticos" style="margin-top:8px">
+          <label class="lbl">Neumáticos Pirelli que vas a necesitar por fecha <span class="req">*</span></label>
+          <div style="font-size:12px;color:var(--gray);margin:-2px 0 10px">Indica cuántos neumáticos de cada medida usas en una fecha (un fin de semana de carrera). Nos sirve para llevar stock suficiente. En lluvia, indica cuántos quieres tener disponibles si llueve. No pagas nada ahora.</div>
+          <div class="neu-resumen hidden" id="neuCat"></div>
+          <div class="neu-list" id="neuList" style="margin-top:10px"></div>
+          <button type="button" class="neu-mas" id="neuMas">+ Ver otras medidas</button>
+          <div class="neu-list hidden" id="neuOtras"></div>
+          <div class="neu-none" id="neuNone" role="checkbox" aria-checked="false" tabindex="0" style="margin-top:10px"><div class="check" aria-hidden="true">✓</div><div>No necesito neumáticos (traigo los míos)</div></div>
+          <div class="err" id="e_neumaticos">Elige cuántos neumáticos necesitas o marca «No necesito neumáticos»</div>
         </div>
 
-        <div style="margin-top:26px;border-top:1px dashed #d2d5e0;padding-top:18px">
+        <div id="blockAcomp" style="display:none;margin-top:26px;border-top:1px dashed #d2d5e0;padding-top:18px">
           <label class="lbl">Acompañantes (opcional)</label>
           <div style="font-size:12px;color:var(--gray);margin:-2px 0 10px">Cada uno recibe su pase de acceso por email cuando pagues la inscripción. Hasta 3 mecánicos, 5 sponsors y 5 invitados.</div>
           <div id="acompList"></div>
@@ -207,18 +225,19 @@ select{appearance:none;background-image:url("data:image/svg+xml;utf8,<svg xmlns=
 <button type="button" class="btn ghost hidden" id="btnAtras">Atrás</button>
 <button type="button" class="btn" id="btnSig">Continuar</button>
 </div>
-<div class="note">Es una <b>reserva de lugar sin costo</b>. No pagas nada ahora: solo aseguras tu cupo y tu número. La inscripción se paga en el circuito.</div>
+<div class="err" id="e_envio" style="text-align:center;margin-top:10px"></div>
+<div class="note">Es una <b>preinscripción sin costo</b>. No pagas nada ahora: reservas tu número para 2027. La inscripción y los neumáticos se pagan en el circuito.</div>
 </form>
 
 <div class="hidden" id="exito">
 <div class="card"><div class="ok-wrap">
 <div class="ok-ico">✓</div>
 <div class="ok-t">¡Reserva confirmada!</div>
-<div class="ok-s" id="okTexto">Quedaste preinscrito para la Gran Final en San Juan Villicum. Te enviamos un email de confirmación con el programa de la fecha.</div>
+<div class="ok-s" id="okTexto">Quedaste preinscrito para la temporada 2027. Te enviamos un email de confirmación.</div>
 </div></div>
 </div>
 
-<div class="foot">GP3 Sport · CAV / CCV 2026 · Pirelli Official Partner</div>
+<div class="foot">GP3 Sport · CAV 2027 · Pirelli Official Partner</div>
 </div>
 
 <script>
@@ -235,18 +254,7 @@ const RANKING_CAV={"GP3 Amateur":{"augusto caviglia":111,"javier alvarez":87,"lu
 "SBK Pro":{"mateo bongiovanni":28,"claudio lopez":11,"tomas cassano":73,"juan solorza":52,"maximiliano rocha":123,"alberto auad cavallotti":33,"maximiliano fontecilla":26,"guillermo chamorro":121,"pablo gamberini":8,"hernan buezas":36,"vicente kruger":47,"berne rios":74,"juan m. solorza":52,"mateo nicolas bongiovanni escobar":28,"claudio lopez pizarro":11,"sebastian martinez":69},
 "SBK Promocional":{"mauro finco":16,"sebastian pablo":22,"miguel rubiolo":94,"tomas galvan":124,"ignacio bourse":33,"mateo racca":77,"ives rosso":57,"mario alejandro castillo":91,"juan cruz":47,"ivess rosso":57,"oscar ballester":32},
 "600 SSP":{"ignacio trotta":89,"agustin falcone":21,"eduardo cundom":83,"federico narvaja":69,"agustin pines":112}};
-// Ranking 2026 CCV (Chile) — extraído en vivo de gp3sports.lat/ccv.html el 12-ago-2026
-const RANKING_CCV={
-"GP3 Amateur":{"marco cea":7,"danko aguilera":10,"paolo paniagua":31,"martin rios":997},
-"GP3 Experto":{"dino gallo":14,"angelo marileo":29,"cristobal agurto":24,"lucas jaramillo":29,"fabian amestica":22},
-"GP3 Promocional":{"gaspar gonzalez":95,"mayte fernandez":72,"valentina gonzalez":31},
-"SBK Amateur":{"alejandro vega":11,"pablo heurtley":87,"eduardo hernandez":18,"rodrigo fontecilla":56,"miguel diaz":26},
-"SBK Senior":{"walter rebolledo":3,"pablo gamberini":27,"alexis varlan":12},
-"SBK Experto":{"guillermo chamorro":21,"ruben gonzalez":79,"franco alcaino":10,"claudio sierra":51,"bernardo pellegrino":17,"rafael mery":22},
-"SBK Pro":{"vicente kruger":47,"maximiliano fontecilla":26,"pablo gamberini":8,"claudio lopez":11},
-"SBK Promocional":{"erick mejias":9}
-};
-function activeRanking(){return campeonatoSel==="CCV"?RANKING_CCV:RANKING_CAV;}
+function activeRanking(){return RANKING_CAV;} // 2027: solo CAV (decisión de Antonio, 21-dic-2026)
 function normaliza(s){return (s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/\s+/g," ").trim();}
 function nombreNorm(){return normaliza(val("nombre")+" "+val("apellido"));}
 // ¿El número es de este piloto según el ranking? (permite su número aunque sea 0-10 o esté tomado)
@@ -277,42 +285,89 @@ return false;
 }
 
 // Números ya tomados por categoría (de inscripciones cargadas) para no repetir.
-// TAKEN[cat] = Set de números · OWNERS[cat][num] = lista de {dni,nom} de quien lo usó antes.
+// TAKEN[cat] = Set de números · OWNERS[cat][num] = lista de {nom} de quien lo usó antes (sin documento).
 // Así un piloto que ya corrió con su número (aunque no esté en el ranking) puede volver a usarlo.
-let TAKEN={}, OWNERS={}, YA_INSCRITO={}, RESERVA_FECHA={}, INSC_OK=false;
+let TAKEN={}, OWNERS={}, RESERVA_FECHA={}, INSC_OK=false;
 // Decisión de Antonio (28-09-2026): un piloto CAV y uno CCV PUEDEN tener el mismo número en la misma
 // categoría. Dentro de un mismo campeonato, un número reservado para esta fecha no se repite.
+// 2027 (21-dic-2026): solo se corre el CAV; pueden preinscribirse pilotos de Argentina, Chile u otros países.
 const NUMERO_UNICO_POR_FECHA=false;
 // Contacto para correcciones (confirmado por Antonio 28-09-2026).
 const WHATSAPP_CONTACTO="https://wa.me/56952116037";
 function soloDig(x){return (x||"").toString().replace(/\D/g,"");}
 function docNorm(x){return (x||"").toString().toUpperCase().replace(/[^0-9K]/g,"");}
-function jsonp(u,cb){var n='cb_'+Math.random().toString(36).slice(2);var s=document.createElement('script');var done=false;
+// v2026.12.21-B: crossOrigin="anonymous" → la carga no lleva las cookies de Google del navegador.
+// Con varias cuentas de Google abiertas, la carga con cookies falla (verificado el 21-dic-2026).
+function jsonp(u,cb,ms){var n='cb_'+Math.random().toString(36).slice(2);var s=document.createElement('script');s.crossOrigin='anonymous';var done=false;
 window[n]=function(d){done=true;try{cb(d);}finally{clean();}};
 function clean(){try{delete window[n];}catch(e){}if(s.parentNode)s.parentNode.removeChild(s);}
 s.onerror=function(){if(!done){done=true;cb(null);clean();}};
 s.src=u+(u.indexOf('?')>-1?'&':'?')+'callback='+n+'&t='+Date.now();document.body.appendChild(s);
-setTimeout(function(){if(!done){done=true;cb(null);clean();}},15000);}
-jsonp(SHEETS_URL+"?tipo=inscripciones",function(d){
-if(d&&d.ok&&d.inscripciones){INSC_OK=true;d.inscripciones.forEach(function(r){
-var c=r.categoria||"",n=parseInt(r.numero,10),dn=docNorm(r.dni),nm=normaliza((r.nombre||"")+" "+(r.apellido||""));
-if(c&&!isNaN(n)){(TAKEN[c]=TAKEN[c]||new Set()).add(n);OWNERS[c]=OWNERS[c]||{};(OWNERS[c][n]=OWNERS[c][n]||[]).push({dni:dn,nom:nm});}
-if((r.circ_id||"")===fechaSel){
- if(dn){YA_INSCRITO[dn]={categoria:c,numero:r.numero||"",email:r.email||""};}
- if(c&&!isNaN(n)){RESERVA_FECHA[c]=RESERVA_FECHA[c]||{};(RESERVA_FECHA[c][n]=RESERVA_FECHA[c][n]||[]).push({dni:dn,nom:nm,camp:r.campeonato||""});}
-}
-});}
+setTimeout(function(){if(!done){done=true;cb(null);clean();}},ms||15000);}
+// v2026.12.21-B: el formulario ya NO descarga los datos personales de los pilotos.
+//  · ?tipo=ocupados → solo categoría, número, nombre, apellido, fecha y campeonato de los números tomados.
+//  · ?tipo=mi_doc   → consulta solo por el documento de quien llena el formulario; el documento viaja
+//                     como huella SHA-256, nunca en claro.
+var OCU_ROWS=[];
+// MI = respuesta de mi_doc para el documento, la fecha, la categoría y el número actuales
+// ({inscritos:[{categoria,numero,campeonato}], uso_numero}). Si no se pudo verificar, en el paso 2 queda
+// {inscritos:[],uso_numero:false,sinVerificar:true}: se aplican las reglas por número y nombre.
+var MI=null;
+// Recalcula los números reservados para la fecha elegida (cambia con el campeonato en 2027).
+function recalcFecha(){
+RESERVA_FECHA={};
+OCU_ROWS.forEach(function(r){
+var c=r.categoria||"",n=parseInt(r.numero,10),nm=normaliza((r.nombre||"")+" "+(r.apellido||""));
+if((r.circ_id||"")===fechaSel && c && !isNaN(n)){RESERVA_FECHA[c]=RESERVA_FECHA[c]||{};(RESERVA_FECHA[c][n]=RESERVA_FECHA[c][n]||[]).push({nom:nm,camp:r.campeonato||""});}
 });
-// ¿Este piloto ya usó este número antes? Solo por documento, o por nombre EXACTO de 2+ palabras.
+}
+jsonp(SHEETS_URL+"?tipo=ocupados",function(d){
+if(d&&d.ok&&d.ocupados){INSC_OK=true;OCU_ROWS=d.ocupados;d.ocupados.forEach(function(r){
+var c=r.categoria||"",n=parseInt(r.numero,10),nm=normaliza((r.nombre||"")+" "+(r.apellido||""));
+// Decisión de Antonio (21-dic-2026): en el CAV 2027 manda el CAV. Los números usados solo en el CCV
+// no bloquean ni dan derecho a nadie.
+var cc=(r.campeonato||"").toString().trim().toUpperCase(); if(cc&&cc!=="CAV") return; // CCV u otros eventos no cuentan (igual que el servidor)
+if(c&&!isNaN(n)){(TAKEN[c]=TAKEN[c]||new Set()).add(n);OWNERS[c]=OWNERS[c]||{};(OWNERS[c][n]=OWNERS[c][n]||[]).push({nom:nm});}
+});recalcFecha();}
+});
+// Huella SHA-256 (hex) del documento normalizado. Si el navegador no puede calcularla, devuelve null.
+async function huellaDoc(dn){
+ try{
+  dn=String(dn||"").replace(/^0+/,"");   // igual que el servidor (v2026.12.21-C): sin ceros a la izquierda
+  if(!dn||!window.crypto||!window.crypto.subtle||!window.TextEncoder) return null;
+  var b=await window.crypto.subtle.digest("SHA-256",new TextEncoder().encode(dn));
+  return Array.from(new Uint8Array(b)).map(function(x){return x.toString(16).padStart(2,"0");}).join("");
+ }catch(e){ return null; }
+}
+// Consulta mi_doc para un documento en la fecha elegida (y, si se pasan, categoría y número).
+// Devuelve {ok, inscritos, uso_numero} o null si no se pudo verificar. "fresco" evita el caché.
+var MI_CACHE={};
+async function consultarMiDoc(dn,cat,num,fresco){
+ if(!dn) return null;
+ var h=await huellaDoc(dn); if(!h) return null;
+ var q="?tipo=mi_doc&h="+h+"&circ="+encodeURIComponent(fechaSel)+"&camp=CAV"+(cat&&num!=null&&!isNaN(num)?"&cat="+encodeURIComponent(cat)+"&num="+encodeURIComponent(num):"");
+ if(!fresco&&MI_CACHE[q]) return MI_CACHE[q];
+ var d=await new Promise(function(res){ jsonp(SHEETS_URL+q,res,8000); });
+ if(d&&d.ok&&Array.isArray(d.inscritos)){ MI_CACHE[q]=d; return d; }
+ return null;
+}
+// ¿Este piloto ya usó este número antes? Por documento (mi_doc) o por nombre EXACTO de 2+ palabras.
 function yaLoUso(cat,num){
-var L=(OWNERS[cat]||{})[num]||[], dn=docNorm(val("dni")), nm=nombreNorm();
-return L.some(function(o){return (dn&&o.dni&&o.dni===dn)||(o.nom&&o.nom===nm&&nm.split(" ").length>=2);});
+var L=(OWNERS[cat]||{})[num]||[], nm=nombreNorm();
+if(MI&&MI.uso_numero===true) return true;
+return L.some(function(o){return o.nom&&o.nom===nm&&nm.split(" ").length>=2;});
 }
 // ¿Otro piloto ya reservó este número en ESTA fecha y categoría? (bloquea siempre, sea o no del ranking)
+// Se descuentan las reservas propias (mismo documento) que informa mi_doc.
 function reservadoPorOtro(cat,num){
-var L=(RESERVA_FECHA[cat]||{})[num]||[], dn=docNorm(val("dni"));
+var L=((RESERVA_FECHA[cat]||{})[num]||[]).slice();
+var mias=(MI&&MI.inscritos)||[];
+mias.forEach(function(m){
+ if((m.categoria||"")!==cat||parseInt(m.numero,10)!==num) return;
+ var mc=(m.campeonato||"").toString().trim().toUpperCase();
+ for(var i=0;i<L.length;i++){ if((L[i].camp||"").toString().trim().toUpperCase()===mc){ L.splice(i,1); break; } }
+});
 return L.some(function(o){
- if(dn&&o.dni===dn) return false;
  var c=(o.camp||"").toString().trim().toUpperCase();
  if(c!=="CAV"&&c!=="CCV") return true; // fila sin campeonato claro (carga manual del panel): se bloquea por seguridad
  return NUMERO_UNICO_POR_FECHA || c===(campeonatoSel||"");
@@ -320,37 +375,119 @@ return L.some(function(o){
 }
 function autofillNumero(){
 var cat=val("categoria"); if(!cat) return;
-if(!campeonatoSel) return; // todavía no eligió CAV/CCV
 var r=activeRanking()[cat]||{}, nm=nombreNorm();
 if(r[nm]!=null){ document.getElementById("numero").value=r[nm]; }
 }
 
-// ── SOLO GRAN FINAL SAN JUAN VILLICUM (13 al 15 de noviembre 2026; Track Day jueves 12) ──
-// IMPORTANTE: el id debe ser "f7", el mismo código de la última fecha en el panel (CIRCUITOS_BASE).
-// El nombre NO puede ser exactamente "San Juan Villicum" (ese es el de la 5ª fecha, f5).
+// ── PREINSCRIPCIÓN TEMPORADA 2027 (aún sin fechas ni valores confirmados) ──
+// IMPORTANTE: 2027 usa el código "t2027-cav" (solo CAV; decisión de Antonio del 21-dic-2026). Las fechas 2026 (f1…f7) no se tocan.
+// El panel todavía no tiene las fechas 2027: hay que agregarlas antes de cobrar inscripciones 2027.
 const FECHAS=[
-{id:"f7",nom:"San Juan Villicum — Final 2026",dia:"12 – 15 nov"},
+{id:"t2027-cav",nom:"CAV Temporada 2027",dia:"2027"},
 ];
-let fechaSel="f7"; // fijo: Gran Final San Juan Villicum
-let juevesSel=null;
-let campeonatoSel=null;
-let lluviaSel="No";
+let fechaSel="t2027-cav"; // 2027: solo CAV
+const PIDE_ACOMP=false;     // los acompañantes se piden por fecha, no en la preinscripción de temporada
+const PIDE_TRACK_DAY=false; // sin fecha confirmada no se pregunta por el Track Day del jueves
+let juevesSel=PIDE_TRACK_DAY?null:"";
+const campeonatoSel="CAV"; // 2027: solo CAV
+let paisSel=null;
 
-function setCampeonato(v){
-campeonatoSel=v;
-document.getElementById("camp_cav").classList.toggle("sel",v==="CAV");
-document.getElementById("camp_ccv").classList.toggle("sel",v==="CCV");
-document.getElementById("e_campeonato").classList.remove("show");
-document.getElementById("efNum").textContent = v==="CAV" ? "GRAN FINAL · CAV 2026" : "GRAN FINAL · CCV 2026";
-var ld=document.getElementById("lblDni"); if(ld) ld.innerHTML=(v==="CCV"?"RUT":"DNI")+' <span class="req">*</span>';
-var di=document.getElementById("dni"); if(di) di.placeholder=(v==="CCV"?"RUT (sin puntos)":"DNI");
-var ed=document.getElementById("e_dni"); if(ed) ed.textContent=(v==="CCV"?"Falta el RUT":"Falta el DNI");
+// ── Neumáticos Pirelli: medidas del panel (mismos códigos que el stock) ──
+const NEUM=[
+{id:"m110sc1", med:"110/70 R17 · SC1",    pos:"Delantero"},
+{id:"m140sc1", med:"140/70 R17 · SC1",    pos:"Trasero"},
+{id:"m120sc1", med:"120/70 R17 · SC1",    pos:"Delantero"},
+{id:"m180sc2", med:"180/60 R17 · SC2",    pos:"Trasero"},
+{id:"m200sc2", med:"200/60 R17 · SC2",    pos:"Trasero"},
+{id:"m120rain",med:"120/70 R17 · Lluvia", pos:"Delantero"},
+{id:"m200rain",med:"200/60 R17 · Lluvia", pos:"Trasero"}
+];
+// Medidas que se muestran primero según la categoría. Medidas disponibles confirmadas por Antonio el 13-12-2026:
+// delantero 120/70 SC1, trasero 200/60 SC2, lluvia delantero y trasero, y 110, 140 y 180 para las demás motos.
+const NEUM_CAT={
+"GP3":["m110sc1","m140sc1"],
+"SBK":["m120sc1","m200sc2","m120rain","m200rain"],
+"Sportbike":["m120sc1","m180sc2"],
+"600 SSP":["m120sc1","m180sc2"]
+};
+const NEU_MAX=8;
+let NEU_QTY={}; NEUM.forEach(function(n){NEU_QTY[n.id]=0;});
+let neuNinguno=false, neuVerOtras=false;
+function neuGrupo(cat){ if(!cat) return null; if(cat.indexOf("GP3")===0) return "GP3"; if(cat.indexOf("SBK")===0) return "SBK"; return NEUM_CAT[cat]?cat:null; }
+function neuRecomendadas(){ var g=neuGrupo(val("categoria")); return g?NEUM_CAT[g]:[]; }
+function neuTotal(){ var t=0; for(var k in NEU_QTY) t+=NEU_QTY[k]; return t; }
+function neuFila(n){
+ var q=NEU_QTY[n.id];
+ return '<div class="neu-row'+(q>0?' on':'')+'"><div><div class="neu-med">'+n.med+'</div><div class="neu-pos">'+n.pos+'</div></div>'+
+  '<div class="neu-step"><button type="button" data-neu="'+n.id+'" data-d="-1"'+(q<=0?' disabled':'')+' aria-label="Quitar '+n.med+' '+n.pos.toLowerCase()+'">−</button>'+
+  '<span class="neu-n" aria-live="polite">'+q+'</span><button type="button" data-neu="'+n.id+'" data-d="1"'+(q>=NEU_MAX?' disabled':'')+' aria-label="Agregar '+n.med+' '+n.pos.toLowerCase()+'">+</button></div></div>';
 }
-function setLluvia(v){
-lluviaSel=v;
-document.getElementById("lluvia_si").classList.toggle("sel",v==="Sí");
-document.getElementById("lluvia_no").classList.toggle("sel",v==="No");
+function neuRender(){
+ var rec=neuRecomendadas(), cat=val("categoria");
+ var prim=NEUM.filter(function(n){return rec.indexOf(n.id)>-1;});
+ var otras=NEUM.filter(function(n){return rec.indexOf(n.id)<0;});
+ if(!prim.length){ prim=NEUM; otras=[]; }
+ var hayOtrasConQty=otras.some(function(n){return NEU_QTY[n.id]>0;});
+ var c=document.getElementById("neuCat");
+ if(cat&&rec.length){ c.textContent="Medidas habituales de "+cat+". ¿Usas otra? Toca «Ver otras medidas»."; c.classList.remove("hidden"); }
+ else { c.classList.add("hidden"); }
+ document.getElementById("neuList").innerHTML=prim.map(neuFila).join("");
+ document.getElementById("neuOtras").innerHTML=(otras.length?'<div class="neu-otras-t">Otras medidas</div>':"")+otras.map(neuFila).join("");
+ var mostrarOtras=(neuVerOtras||hayOtrasConQty)&&otras.length>0;
+ document.getElementById("neuOtras").classList.toggle("hidden",!mostrarOtras);
+ var bm=document.getElementById("neuMas"); bm.classList.toggle("hidden",!otras.length||mostrarOtras);
+ var nn=document.getElementById("neuNone"); nn.classList.toggle("sel",neuNinguno); nn.setAttribute("aria-checked",neuNinguno?"true":"false");
 }
+function neuTexto(){
+ if(neuNinguno&&neuTotal()===0) return "No necesita";
+ return NEUM.filter(function(n){return NEU_QTY[n.id]>0;}).map(function(n){return NEU_QTY[n.id]+"× "+n.med+" ("+n.pos+")";}).join(" · ");
+}
+function neuJSON(){ var o={}; for(var k in NEU_QTY){ if(NEU_QTY[k]>0) o[k]=NEU_QTY[k]; } return JSON.stringify(o); }
+function neuLluvia(){ return (NEU_QTY.m120rain+NEU_QTY.m200rain)>0?"Sí":"No"; }
+(function(){
+ function clickNeu(e){
+  var b=e.target.closest?e.target.closest("button[data-neu]"):null; if(!b) return;
+  var id=b.getAttribute("data-neu"), d=parseInt(b.getAttribute("data-d"),10);
+  NEU_QTY[id]=Math.max(0,Math.min(NEU_MAX,NEU_QTY[id]+d));
+  if(neuTotal()>0) neuNinguno=false;
+  document.getElementById("e_neumaticos").classList.remove("show");
+  neuRender();
+ }
+ document.getElementById("neuList").addEventListener("click",clickNeu);
+ document.getElementById("neuOtras").addEventListener("click",clickNeu);
+ document.getElementById("neuMas").addEventListener("click",function(){neuVerOtras=true;neuRender();});
+ document.getElementById("neuNone").addEventListener("keydown",function(e){ if(e.key===" "||e.key==="Enter"){ e.preventDefault(); this.click(); } });
+ document.getElementById("neuNone").addEventListener("click",function(){
+  neuNinguno=!neuNinguno;
+  if(neuNinguno){ NEUM.forEach(function(n){NEU_QTY[n.id]=0;}); }
+  document.getElementById("e_neumaticos").classList.remove("show");
+  neuRender();
+ });
+ neuRender();
+ var ba=document.getElementById("blockAcomp"); if(ba) ba.style.display=PIDE_ACOMP?"":"none";
+})();
+
+// País del piloto: cambia el nombre del documento y de la provincia/región. El campeonato es siempre CAV.
+["pais_ar","pais_cl","pais_ot"].forEach(function(id){ var e=document.getElementById(id); if(e) e.addEventListener("keydown",function(ev){ if(ev.key===" "||ev.key==="Enter"){ ev.preventDefault(); this.click(); } }); });
+function setPais(v){
+paisSel=v;
+document.getElementById("pais_ar").classList.toggle("sel",v==="Argentina");
+document.getElementById("pais_cl").classList.toggle("sel",v==="Chile");
+document.getElementById("pais_ot").classList.toggle("sel",v==="Otro");
+["pais_ar","pais_cl","pais_ot"].forEach(function(id){var e=document.getElementById(id);e.setAttribute("aria-checked",e.classList.contains("sel")?"true":"false");});
+document.getElementById("e_pais").classList.remove("show");
+document.getElementById("blockPaisOtro").classList.toggle("hidden",v!=="Otro");
+var doc=v==="Chile"?"RUT":(v==="Argentina"?"DNI":"Pasaporte o documento");
+var ld=document.getElementById("lblDni"); if(ld) ld.innerHTML=doc+' <span class="req">*</span>';
+var di=document.getElementById("dni"); if(di) di.placeholder=(v==="Chile"?"RUT (sin puntos)":(v==="Argentina"?"DNI":"Pasaporte"));
+var ed=document.getElementById("e_dni"); if(ed) ed.textContent="Falta el "+(v==="Chile"?"RUT":(v==="Argentina"?"DNI":"documento"));
+var prov=v==="Chile"?"Región":(v==="Argentina"?"Provincia":"Provincia / estado");
+var lp=document.getElementById("lblProvincia"); if(lp) lp.innerHTML=prov+' <span class="req">*</span>';
+var pi=document.getElementById("provincia"); if(pi) pi.placeholder=(v==="Otro"?"Provincia":prov);
+var ep=document.getElementById("e_provincia"); if(ep) ep.textContent="Falta "+(v==="Chile"?"la región":"la provincia");
+var te=document.getElementById("telefono"); if(te) te.placeholder=(v==="Chile"?"+56 9 ...":(v==="Argentina"?"+54 9 ...":"+código de país ..."));
+}
+function paisTexto(){ return paisSel==="Otro"?val("pais_otro"):(paisSel||""); }
 
 function setJueves(v){
 juevesSel=v;
@@ -370,9 +507,11 @@ steps.forEach((s,i)=>s.classList.toggle("on",i<n));
 btnAtras.classList.toggle("hidden",n===1);
 btnSig.textContent=n===3?"Confirmar reserva":"Continuar";
 if(n===2) autofillNumero();
+if(n===3) neuRender();
 window.scrollTo({top:0,behavior:"smooth"});
 }
 document.getElementById("categoria").addEventListener("change",autofillNumero);
+document.getElementById("categoria").addEventListener("change",function(){neuRender();});
 // Dominios mal escritos que ya hicieron rebotar correos (San Juan y Concordia).
 var DOM_OK={"gmail.com":1,"hotmail.com":1,"outlook.com":1,"yahoo.com":1,"yahoo.com.ar":1,"hotmail.com.ar":1,"live.com":1,"live.com.ar":1,"icloud.com":1,"me.com":1};
 var DOM_FIX={"gmail.com.ar":"gmail.com","gmial.com":"gmail.com","gmai.com":"gmail.com","gamil.com":"gmail.com","gameil.com":"gmail.com","gmail.co":"gmail.com","gmail.con":"gmail.com","gmail.cl":"gmail.com","fmgmail.com":"gmail.com","gnail.com":"gmail.com",
@@ -387,7 +526,8 @@ function val(id){return (document.getElementById(id).value||"").trim();}
 function validarPaso(n){
 let ok=true;
 if(n===1){
-if(!campeonatoSel){document.getElementById("e_campeonato").classList.add("show");ok=false;}
+if(!paisSel){document.getElementById("e_pais").classList.add("show");ok=false;}
+if(paisSel==="Otro"){var po=!val("pais_otro");setErr("pais_otro",po);if(po)ok=false;}
 ["nombre","apellido","dni","nacimiento","provincia","localidad","domicilio","telefono"].forEach(id=>{const v=!val(id);setErr(id,v);if(v)ok=false;});
 const emOk=/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val("email"));
 var eEm=document.getElementById("e_email"); eEm.textContent="Email inválido (ahí llega la confirmación)";
@@ -399,22 +539,40 @@ var em2=val("email2").toLowerCase()===val("email").toLowerCase(); setErr("email2
 ["categoria","numero","marca","modelo"].forEach(id=>{const v=!val(id);setErr(id,v);if(v)ok=false;});
 var cat=val("categoria"), numStr=val("numero"), eNum=document.getElementById("e_numero");
 if(cat && numStr){
-// misma regla para CAV y CCV: cada campeonato usa su propio ranking (activeRanking)
+// 2027: ranking CAV para todos los pilotos, sean de Argentina, Chile u otro país
 var num=parseInt(numStr,10), suyo=esSuNumero(cat,nombreNorm(),num), msg=null;
 if(!/^\d+$/.test(numStr)){ msg="Solo números"; }
 else if(num<=10 && !suyo){ msg="Del 0 al 10 están reservados"; }
-else if(reservadoPorOtro(cat,num)){ msg="El N° "+num+" ya fue reservado para esta fecha por otro piloto de "+cat+". Si es tu número, escríbenos por WhatsApp"+linkWa()+"."; }
-else if((TAKEN[cat]||new Set()).has(num) && !suyo && !yaLoUso(cat,num)){ msg="El N° "+num+" ya está tomado en "+cat; }
+else if(reservadoPorOtro(cat,num)){ msg="El N° "+num+" ya fue reservado para la temporada 2027 por otro piloto de "+cat+". Si es tu número, escríbenos por WhatsApp"+linkWa()+"."; }
+else if((TAKEN[cat]||new Set()).has(num) && !suyo && !yaLoUso(cat,num)){ msg="El N° "+num+" ya está tomado en "+cat+(MI&&MI.sinVerificar?". Si es tu número, escríbenos por WhatsApp"+linkWa()+".":""); }
 if(msg){ eNum.textContent=msg; setErr("numero",true); ok=false; }
 }
 }else if(n===3){
-if(!juevesSel){document.getElementById("e_jueves").classList.add("show");ok=false;}
+if(PIDE_TRACK_DAY&&!juevesSel){document.getElementById("e_jueves").classList.add("show");ok=false;}
+if(neuTotal()===0&&!neuNinguno){var eN=document.getElementById("e_neumaticos");eN.classList.add("show");ok=false;try{document.getElementById("blockNeumaticos").scrollIntoView({behavior:"smooth",block:"center"});}catch(_){}}
 }
 return ok;
 }
 
-btnAtras.onclick=()=>{if(paso>1){paso--;showPaso(paso);}};
-btnSig.onclick=()=>{
+btnAtras.onclick=()=>{if(btnSig.disabled)return;if(paso>1){paso--;showPaso(paso);}};
+btnSig.onclick=async()=>{
+if(btnSig.disabled) return;
+document.getElementById("e_envio").classList.remove("show");
+if(paso===2){
+ // Se consulta mi_doc para el documento, la categoría y el número actuales.
+ var cV=val("categoria"), nV=val("numero");
+ MI=null;
+ if(cV && /^\d+$/.test(nV) && docNorm(val("dni"))){
+  var txtV=btnSig.textContent; btnSig.disabled=true; btnSig.innerHTML='<div class="spin"></div> Verificando...';
+  try{ MI=await consultarMiDoc(docNorm(val("dni")),cV,parseInt(nV,10),false); }catch(_){ MI=null; }
+  btnSig.disabled=false; btnSig.textContent=txtV;
+  // Si cambió la categoría o el número mientras se verificaba, se pide tocar Continuar otra vez.
+  if(val("categoria")!==cV||val("numero")!==nV){ MI=null; var eC=document.getElementById("e_numero"); eC.textContent="Cambiaste los datos mientras verificábamos. Toca «Continuar» otra vez."; setErr("numero",true); return; }
+ }
+ // Sin respuesta de mi_doc (o sin documento válido): se aplican igual las reglas por número y nombre,
+ // como antes; solo se pierde el reconocimiento por documento (el mensaje ofrece WhatsApp).
+ if(!MI) MI={inscritos:[],uso_numero:false,sinVerificar:true};
+}
 if(!validarPaso(paso))return;
 if(paso<3){paso++;showPaso(paso);return;}
 enviar();
@@ -481,11 +639,9 @@ function acompRender(){
 })();
 
 function buscarMiInscripcion(dn,cb){
-jsonp(SHEETS_URL+"?tipo=inscripciones",function(d){
-var ok=!!(d&&d.ok&&d.inscripciones), hit=null;
-if(ok){d.inscripciones.forEach(function(r){ if(docNorm(r.dni)===dn && (r.circ_id||"")===fechaSel) hit=r; });}
-cb(ok,hit);
-});
+consultarMiDoc(dn,null,null,true).then(function(d){
+ cb(!!d, d&&d.inscritos.length?d.inscritos[d.inscritos.length-1]:null);
+},function(){ cb(false,null); });
 }
 function linkWa(){return WHATSAPP_CONTACTO?(" ("+WHATSAPP_CONTACTO.replace("https://","")+")"):"";}
 var FINAL_MOSTRADO=false;
@@ -504,11 +660,22 @@ document.getElementById("progress").classList.add("hidden");
 document.getElementById("exito").classList.remove("hidden");
 if(!ya_visible) window.scrollTo({top:0,behavior:"smooth"});
 }
+// Modo prueba: con ?prueba=1 el formulario NO envía nada; muestra lo que se guardaría.
+const MODO_PRUEBA=/[?&]prueba=1(&|$)/.test(location.search);
+function mostrarPrueba(p){
+ var t="MODO PRUEBA (no se guardó nada). Se enviaría: "+p.nombre+" "+p.apellido+" · "+p.campeonato+" · País: "+p.pais+" · "+p.categoria+" N° "+p.numero+" · Neumáticos: "+p.neumaticos+" · Lluvia: "+p.neumatico_lluvia+" · Fecha: "+p.circ_id;
+ mostrarFinal("ok",t);
+ var tt=document.querySelector("#exito .ok-t"); if(tt) tt.textContent="Prueba OK";
+}
 async function enviar(){
+document.getElementById("e_envio").classList.remove("show");
 var dnPre=docNorm(val("dni"));
-if(dnPre && YA_INSCRITO[dnPre]){
- var y=YA_INSCRITO[dnPre];
- mostrarFinal("ya","Con ese documento ya tienes una preinscripción para la Gran Final en San Juan Villicum ("+(y.categoria||"")+(y.numero?" · N° "+y.numero:"")+"). No hace falta enviarla de nuevo. Si necesitas corregir un dato (por ejemplo tu email), escríbenos por WhatsApp"+linkWa()+".");
+btnSig.disabled=true; btnSig.innerHTML='<div class="spin"></div> Verificando...';
+var miPre=null; try{ miPre=await consultarMiDoc(dnPre,null,null,false); }catch(_){ miPre=null; }
+btnSig.disabled=false; btnSig.textContent="Confirmar reserva";
+if(miPre && miPre.inscritos.length){
+ var y=miPre.inscritos[miPre.inscritos.length-1];
+ mostrarFinal("ya","Con ese documento ya tienes una preinscripción para 2027 ("+(y.categoria||"")+(y.numero?" · N° "+y.numero:"")+"). No hace falta enviarla de nuevo. Si necesitas corregir un dato (por ejemplo tu email), escríbenos por WhatsApp"+linkWa()+".");
  return;
 }
 btnSig.disabled=true;
@@ -524,21 +691,23 @@ categoria:val("categoria"),numero:val("numero"),marca:val("marca"),modelo:val("m
 equipo:val("equipo"),sponsor:val("sponsor"),
 jefe_equipo:val("jefe_equipo"),pilotos_equipo:val("pilotos_equipo"),carpa:val("carpa"),
 circ_id:fechaSel,circuito:f?f.nom:fechaSel,jueves:juevesSel,
-campeonato:campeonatoSel,neumatico_lluvia:lluviaSel
+campeonato:campeonatoSel,pais:paisTexto(),neumatico_lluvia:neuLluvia(),
+neumaticos:neuTexto(),neumaticos_json:neuJSON()
 };
+if(MODO_PRUEBA){ mostrarPrueba(payload); return; }
 var envioFallo=false;
 try{
 await fetch(SHEETS_URL,{method:"POST",mode:"no-cors",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
 }catch(e){envioFallo=true;}
-var fechaTxt=(campeonatoSel==="CAV"?"Gran Final CAV":"Gran Final CCV");
+var fechaTxt="CAV 2027";
 // Pantalla inmediata: el envío ya terminó. La verificación sigue en segundo plano y solo cambia la pantalla si algo falla o se confirma.
-function mostrarPronto(){ mostrarFinal("pronto","Enviamos tus datos para la Gran Final en San Juan Villicum ("+fechaTxt+"). Revisa tu email ("+val("email")+"): ahí te llega la confirmación con el programa. Si en 15 minutos no lo ves, revisa la carpeta de spam o promociones. ¡Nos vemos en la pista!") }
+function mostrarPronto(){ mostrarFinal("pronto","Enviamos tu preinscripción al "+fechaTxt+". La inscripción y los neumáticos se pagan en el circuito. Revisa tu email ("+val("email")+"): ahí te llega la confirmación. Si en 15 minutos no lo ves, revisa la carpeta de spam o promociones. ¡Nos vemos en la pista!") }
 var hayAcomp=ACOMP.some(function(a){return (a.nombre||"").trim()||(a.email||"").trim();});
 if(!envioFallo){ if(!hayAcomp) mostrarPronto(); } else { btnSig.innerHTML='<div class="spin"></div> Confirmando...'; }
       try{
         var acompL=ACOMP.filter(function(a){return (a.nombre||"").trim()||(a.email||"").trim();}).map(function(a){return {id:a.id,tipo:a.tipo,nombre:(a.nombre||"").trim(),apellido:(a.apellido||"").trim(),nacimiento:a.nacimiento||"",dni:(a.dni||"").trim(),email:(a.email||"").trim()};});
         var dniD=(val("dni")||"").replace(/\D/g,"");
-        if(acompL.length&&dniD){
+        if(PIDE_ACOMP&&acompL.length&&dniD){
           await fetch(SHEETS_URL,{method:"POST",mode:"no-cors",headers:{"Content-Type":"application/json"},body:JSON.stringify({type:"acreditacion_set",insc_id:dniD+"_"+fechaSel,circ_id:fechaSel,circuito:f?f.nom:fechaSel,lista:acompL})});
         }
       }catch(e2){}
@@ -552,16 +721,16 @@ var dnV=docNorm(val("dni")), intento=0, alguna=false;
  buscarMiInscripcion(dnV,function(respondio,hit){
   if(respondio) alguna=true;
   if(hit){
-   mostrarFinal("ok","Quedaste preinscrito para la Gran Final en San Juan Villicum ("+fechaTxt+"). Te enviamos el email de confirmación con el programa a "+val("email")+". Si en 15 minutos no lo ves, revisa la carpeta de spam o promociones. ¡Nos vemos en la pista!");
+   mostrarFinal("ok","Quedaste preinscrito en el "+fechaTxt+". La inscripción y los neumáticos se pagan en el circuito. Te enviamos el email de confirmación a "+val("email")+". Si en 15 minutos no lo ves, revisa la carpeta de spam o promociones. ¡Nos vemos en la pista!");
   } else if(intento<4){ setTimeout(probar,3000); }
   else if(envioFallo){
    // Sin conexión: no se guardó nada. Se vuelve al formulario para reintentar (el servidor ignora duplicados).
    btnSig.disabled=false; btnSig.textContent="Confirmar reserva";
-   var eJ=document.getElementById("e_jueves"); eJ.textContent="No pudimos enviar tu preinscripción. Revisa tu conexión a internet y vuelve a tocar «Confirmar reserva»."; eJ.classList.add("show");
+   var eJ=document.getElementById("e_envio"); eJ.textContent="No pudimos enviar tu preinscripción. Revisa tu conexión a internet y vuelve a tocar «Confirmar reserva»."; eJ.classList.add("show");
   }
   else if(!alguna){
    // La lista no respondió (servidor lento): no se puede afirmar que falló.
-   mostrarFinal("recibido","Enviamos tus datos para la Gran Final en San Juan Villicum ("+fechaTxt+"). En unos minutos te llega el email de confirmación con el programa a "+val("email")+". Si en 15 minutos no lo ves (revisa también spam), escríbenos por WhatsApp"+linkWa()+" antes de volver a llenar el formulario.");
+   mostrarFinal("recibido","Enviamos tu preinscripción al "+fechaTxt+". En unos minutos te llega el email de confirmación a "+val("email")+". Si en 15 minutos no lo ves (revisa también spam), escríbenos por WhatsApp"+linkWa()+" antes de volver a llenar el formulario.");
   }
   else {
    mostrarFinal("error","Tus datos se enviaron, pero todavía no aparecen registrados. No vuelvas a llenar el formulario: escríbenos por WhatsApp"+linkWa()+" con tu nombre, documento y categoría, y lo confirmamos a mano.");
