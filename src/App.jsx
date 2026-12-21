@@ -224,9 +224,14 @@ const TEMPORADAS=[...new Set(CIRCUITOS_BASE.map(TEMP_DE))].sort();
 // Preinscripción de temporada (formulario 2027: circ_id "t2027-cav"): el piloto se preinscribe UNA vez y aparece en
 // cada fecha 2027 para cobrarle. El cobro se guarda con el código de la fecha (27f1…), no con el de la temporada.
 const preTempDe=fid=>{const t=tempDeId(fid);return (t>=2027&&CIRCUITOS_BASE.some(c=>c.id===fid))?("t"+t+"-cav"):null;};
-const _clavePil=p=>{const d=String((p&&p.dni)||"").toUpperCase().replace(/[^0-9K]/g,"");return d||String(((p&&p.nombre)||"")+" "+((p&&p.apellido)||"")).toLowerCase().replace(/\s+/g," ").trim();};
+const _nomPil=p=>String(((p&&p.nombre)||"")+" "+((p&&p.apellido)||"")).normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\s+/g," ").trim();
+// Mismo piloto: mismo DNI, o mismo nombre cuando a alguno de los dos le falta el DNI (dos DNI distintos = dos pilotos).
+const _dniPil=p=>String((p&&p.dni)||"").toUpperCase().replace(/[^0-9K]/g,"");
+const _setPil=arr=>{const st={d:new Set(),n:new Map()};(arr||[]).forEach(p=>{const d=_dniPil(p),n=_nomPil(p);if(d)st.d.add(d);if(n){if(!st.n.has(n))st.n.set(n,new Set());st.n.get(n).add(d);}});return st;};
+const _yaEsta=(st,p)=>{const d=_dniPil(p),n=_nomPil(p);if(d&&st.d.has(d))return true;if(!n||!st.n.has(n))return false;const ds=st.n.get(n);return !d||ds.has("");};
+const _esTempId=id=>/^t20\d\d-/.test(String(id||""));
 // Preinscritos de una fecha: los de la fecha + los de la temporada (sin repetir al mismo piloto).
-const inscDeFecha=(arr,fid)=>{const c=CIRCUITOS_BASE.find(x=>x.id===fid);const base=(arr||[]).filter(p=>p&&(p.circ_id===fid||(c&&p.circuito===c.nombre)));const pt=preTempDe(fid);if(!pt)return base;const ya=new Set(base.map(_clavePil));return base.concat((arr||[]).filter(p=>p&&p.circ_id===pt&&!ya.has(_clavePil(p))));};
+const inscDeFecha=(arr,fid)=>{const c=CIRCUITOS_BASE.find(x=>x.id===fid);const base=(arr||[]).filter(p=>p&&(p.circ_id===fid||(c&&p.circuito===c.nombre)));const pt=preTempDe(fid);if(!pt)return base;const ya=_setPil(base);return base.concat((arr||[]).filter(p=>p&&p.circ_id===pt&&!_yaEsta(ya,p)));};
 
 const COSTO_NETO_ARS = {
 m110sc1:211769, m140sc1:239338, m120sc1:221891, m180sc2:286408,
@@ -785,7 +790,7 @@ const [editId,setEditId]=useState(null);
 const [ed,setEd]=useState({});
 const [fFecha,setFFecha]=useState(eventoActivo||"todas");
 const [tempI,setTempI]=useState(tempDeId(eventoActivo));
-useEffect(()=>{if(eventoActivo)setFFecha(eventoActivo);},[eventoActivo]);
+useEffect(()=>{if(eventoActivo){setFFecha(eventoActivo);setTempI(tempDeId(eventoActivo));}},[eventoActivo]);
 const ARA=aranceles||{};const PAG=inscPagadas||{};const PAGT=trackPagadas||{};const PAGS=seguroPagadas||{};
 const normNom=s=>(""+(s||"")).normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\s+/g," ").trim();
 const ventaDe=p=>{const nom=normNom((p.nombre||"")+" "+(p.apellido||""));return PAG[nom+"|"+(p.circ_id||"")]||null;};
@@ -1086,7 +1091,7 @@ const norm=r=>({
 });
 const filasTodas=data.map(norm);
 const circSel=CIRCUITOS_BASE.find(c=>c.id===fFecha);
-const filasSinOrden=fFecha==="todas"?filasTodas.filter(p=>tempDeId(p.circ_id)===tempI):(()=>{const base=filasTodas.filter(p=>p.circ_id===fFecha||(circSel&&p.circuito===circSel.nombre));const pt=preTempDe(fFecha);if(!pt||!circSel)return base;const ya=new Set(base.map(_clavePil));return base.concat(filasTodas.filter(p=>p.circ_id===pt&&!ya.has(_clavePil(p))).map(p=>({...p,circ_id:fFecha,circuito:circSel.nombre,_circOrig:p.circ_id,_circuitoOrig:p.circuito})));})();
+const filasSinOrden=fFecha==="todas"?(()=>{const out=[];const normales=filasTodas.filter(p=>tempDeId(p.circ_id)===tempI&&!_esTempId(p.circ_id));out.push(...normales);filasTodas.filter(p=>tempDeId(p.circ_id)===tempI&&_esTempId(p.circ_id)).forEach(p=>{const nom=normNom((p.nombre||"")+" "+(p.apellido||""));const fs=circsDeTemp(tempI).filter(c=>(PAG[nom+"|"+c.id]||PAGT[nom+"|"+c.id]||PAGS[nom+"|"+c.id])&&!_yaEsta(_setPil(normales.filter(q=>q.circ_id===c.id||q.circuito===c.nombre)),p));if(!fs.length){out.push({...p,_soloTemp:1});return;}fs.forEach(c=>out.push({...p,circ_id:c.id,circuito:c.nombre,_circOrig:p.circ_id,_circuitoOrig:p.circuito}));});return out;})():(()=>{const base=filasTodas.filter(p=>p.circ_id===fFecha||(circSel&&p.circuito===circSel.nombre));const pt=preTempDe(fFecha);if(!pt||!circSel)return base;const ya=_setPil(base);return base.concat(filasTodas.filter(p=>p.circ_id===pt&&!_yaEsta(ya,p)).map(p=>({...p,circ_id:fFecha,circuito:circSel.nombre,_circOrig:p.circ_id,_circuitoOrig:p.circuito})));})();
 // Orden pedido por Antonio (5-ago-2026): agrupados por categoría (en el orden oficial de CATS)
 // y, dentro de cada categoría, por número de piloto de menor a mayor — para encontrar al piloto
 // al instante cuando llega a pagar. El buscador de arriba sigue funcionando igual.
@@ -1109,7 +1114,7 @@ const catOrden=Object.entries(porCat).sort((a,b)=>b[1]-a[1]);
 const porFecha=circsDeTemp(tempI).map(c=>({c,n:filas.filter(p=>p.circ_id===c.id||p.circuito===c.nombre).length})).filter(x=>x.n>0);
 const juevesSi=filas.filter(p=>p.jueves==="Sí").length;
 const borrar=async(p)=>{
- if(!window.confirm("¿Borrar la preinscripción de "+(p.nombre+" "+p.apellido).trim()+"?"))return;
+ if(!window.confirm("¿Borrar la preinscripción de "+(p.nombre+" "+p.apellido).trim()+"?"+((p._circOrig||_esTempId(p.circ_id))?" Es de temporada: se borrará de TODAS las fechas "+tempDeId(p._circOrig||p.circ_id)+".":"")))return;
  setData(prev=>prev.filter(x=>(x.id||"")!==p.id));
  if(editId===p.id)setEditId(null);
  await syncSheets("inscripcion_delete",{id:p.id});
@@ -1207,7 +1212,7 @@ return(
  {estado==="error"&&(<Card><div style={{padding:20,textAlign:"center",color:C.gray,fontSize:13}}>No se pudo leer las inscripciones todavía.<div style={{marginTop:10}}><Btn small outline onClick={cargar}>Reintentar</Btn></div></div></Card>)}
  {estado==="cargando"&&filas.length===0&&(<Card><div style={{padding:24,textAlign:"center",color:C.gray}}>Cargando inscripciones...</div></Card>)}
  {estado==="vacio"&&(<Card><div style={{padding:24,textAlign:"center",color:C.gray}}>Todavía no hay preinscripciones.</div></Card>)}
- {(filas.length>0||(inscVentas||[]).some(v=>v.insc_manual&&((fFecha==="todas"&&tempDeId(v.circ_id)===tempI)||v.circ_id===fFecha)))&&(()=>{const tc=tcApp||1400;const arsOf=v=>(v.moneda==="USD"?(v.total_monto||0)*tc:(v.total_monto||0));const pag=fil.map(p=>ventaDe(p)).filter(Boolean);const _enF=(inscVentas||[]).filter(v=>(fFecha==="todas"&&tempDeId(v.circ_id)===tempI)||v.circ_id===fFecha);const _matched=new Set();fil.forEach(p=>{const vv=ventaDe(p);if(vv)_matched.add(vv.id);});const manuales=_enF.filter(v=>v.insc_manual&&!_matched.has(v.id));const totalARS=pag.reduce((s,v)=>s+arsOf(v),0)+manuales.reduce((s,v)=>s+arsOf(v),0);const pendientes=fil.length-pag.length;const porCatP={};fil.forEach(p=>{const v=ventaDe(p);if(v){const c=p.categoria||"—";if(!porCatP[c])porCatP[c]={n:0,ars:0};porCatP[c].n++;porCatP[c].ars+=arsOf(v);}});manuales.forEach(v=>{const c=v.categoria||"—";if(!porCatP[c])porCatP[c]={n:0,ars:0};porCatP[c].n++;porCatP[c].ars+=arsOf(v);});const cats=Object.entries(porCatP).sort((a,b)=>b[1].ars-a[1].ars);const pagTot=pag.length+manuales.length;const totPil=fil.length+manuales.length;return(
+ {(filas.length>0||(inscVentas||[]).some(v=>v.insc_manual&&((fFecha==="todas"&&tempDeId(v.circ_id)===tempI)||v.circ_id===fFecha)))&&(()=>{const tc=tcApp||1400;const arsOf=v=>(v.moneda==="USD"?(v.total_monto||0)*tc:(v.total_monto||0));const pag=[...new Map(fil.map(p=>ventaDe(p)).filter(Boolean).map(v=>[v.id,v])).values()];const _enF=(inscVentas||[]).filter(v=>(fFecha==="todas"&&tempDeId(v.circ_id)===tempI)||v.circ_id===fFecha);const _matched=new Set();fil.forEach(p=>{const vv=ventaDe(p);if(vv)_matched.add(vv.id);});const manuales=_enF.filter(v=>v.insc_manual&&!_matched.has(v.id));const totalARS=pag.reduce((s,v)=>s+arsOf(v),0)+manuales.reduce((s,v)=>s+arsOf(v),0);const pendientes=fil.length-pag.length;const porCatP={};const _vistos=new Set();fil.forEach(p=>{const v=ventaDe(p);if(v&&!_vistos.has(v.id)){_vistos.add(v.id);const c=p.categoria||"—";if(!porCatP[c])porCatP[c]={n:0,ars:0};porCatP[c].n++;porCatP[c].ars+=arsOf(v);}});manuales.forEach(v=>{const c=v.categoria||"—";if(!porCatP[c])porCatP[c]={n:0,ars:0};porCatP[c].n++;porCatP[c].ars+=arsOf(v);});const cats=Object.entries(porCatP).sort((a,b)=>b[1].ars-a[1].ars);const pagTot=pag.length+manuales.length;const totPil=fil.length+manuales.length;return(
   <Card style={{borderColor:C.green+"55"}}>
     <div style={{padding:"12px 16px",borderBottom:`1px solid ${C.border}`,display:"flex",alignItems:"center",gap:8}}><div style={{width:3,height:16,background:C.green,borderRadius:2}}/><span style={{fontFamily:"'Barlow Condensed',sans-serif",fontSize:13,fontWeight:700,letterSpacing:3,textTransform:"uppercase",color:C.text}}>💵 Inscripciones Pagadas {fFecha!=="todas"?"· "+(CIRCUITOS_BASE.find(c=>c.id===fFecha)?.nombre||""):"· Todas"}</span></div>
     <div style={{padding:14,display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(140px,1fr))",gap:10}}>
@@ -1355,7 +1360,7 @@ return(
     <div style={{padding:12,overflowX:"auto"}}>
       <table style={{width:"100%",borderCollapse:"collapse",fontSize:12,minWidth:900}}>
         <thead><tr>{["N°","Piloto","Categoría","Moto","Fecha","Jue","Tel","Pago","Acciones"].map(h=>(<th key={h} style={{padding:"8px",textAlign:"left",fontSize:9,color:C.gray,letterSpacing:1,textTransform:"uppercase",borderBottom:`2px solid ${CAV}`,whiteSpace:"nowrap"}}>{h}</th>))}</tr></thead>
-        <tbody>{fil.map((p,i)=>(<tr key={p.id||i} style={{borderBottom:`1px solid ${C.border}`,background:editId===p.id?CAV+"11":"transparent"}}>
+        <tbody>{fil.map((p,i)=>(<tr key={(p.id||i)+"|"+(p.circ_id||"")} style={{borderBottom:`1px solid ${C.border}`,background:editId===p.id?CAV+"11":"transparent"}}>
           <td style={{padding:"9px 8px",fontFamily:"'Barlow Condensed',sans-serif",color:CAV,fontWeight:900}}>#{p.numero||"—"}</td>
           <td style={{padding:"9px 8px",fontWeight:700}}>{(p.nombre+" "+p.apellido).trim()||"—"}<div style={{fontSize:10,color:C.gray}}>{p.dni}{p.localidad?" · "+p.localidad:""}</div></td>
           <td style={{padding:"9px 8px"}}><Badge small color={CAV}>{p.categoria}</Badge></td>
@@ -1364,11 +1369,11 @@ return(
           <td style={{padding:"9px 8px",fontSize:11,color:p.jueves==="Sí"?C.green:C.gray}}>{p.jueves||"—"}</td>
           <td style={{padding:"9px 8px"}}>{p.telefono?<a href={"https://wa.me/"+p.telefono.replace(/[^\d]/g,"")} target="_blank" rel="noreferrer" style={{color:C.green,textDecoration:"none",fontWeight:700}}>💬</a>:"—"}</td>
           <td style={{padding:"9px 8px",whiteSpace:"nowrap"}}><div style={{display:"flex",alignItems:"center",gap:6,flexWrap:"wrap"}}>
-            {(()=>{const v=ventaDe(p);if(v)return(<span style={{display:"inline-flex",alignItems:"center",gap:6}}><span style={{display:"inline-flex",alignItems:"center",gap:4,color:C.green,fontWeight:800,fontFamily:"'Barlow Condensed',sans-serif",fontSize:12}}>✓ Pagado<span style={{color:C.gray,fontWeight:600}}>{fmtMon2(v.total_monto,v.moneda)}</span><span style={{color:C.gray2||C.gray,fontWeight:600,fontSize:11}}>{metCorto(v)}</span></span><button onClick={()=>abrirPagoEdit(p,v)} title="Editar forma de pago" style={{padding:"3px 7px",background:"transparent",border:`1px solid ${C.orange}`,color:C.orange,borderRadius:6,cursor:"pointer",fontFamily:"'Barlow Condensed',sans-serif",fontSize:11,fontWeight:700}}>✎ pago</button></span>);return(<button onClick={()=>abrirPago(p)} style={{padding:"5px 11px",background:C.green,border:"none",color:"#fff",borderRadius:6,cursor:"pointer",fontFamily:"'Barlow Condensed',sans-serif",fontSize:12,fontWeight:800,letterSpacing:1}}>💵 Pagar</button>);})()}
+            {p._soloTemp&&(<span style={{fontSize:11,color:C.orange,fontWeight:700}}>Elige la fecha arriba para cobrar</span>)}{!p._soloTemp&&(()=>{const v=ventaDe(p);if(v)return(<span style={{display:"inline-flex",alignItems:"center",gap:6}}><span style={{display:"inline-flex",alignItems:"center",gap:4,color:C.green,fontWeight:800,fontFamily:"'Barlow Condensed',sans-serif",fontSize:12}}>✓ Pagado<span style={{color:C.gray,fontWeight:600}}>{fmtMon2(v.total_monto,v.moneda)}</span><span style={{color:C.gray2||C.gray,fontWeight:600,fontSize:11}}>{metCorto(v)}</span></span><button onClick={()=>abrirPagoEdit(p,v)} title="Editar forma de pago" style={{padding:"3px 7px",background:"transparent",border:`1px solid ${C.orange}`,color:C.orange,borderRadius:6,cursor:"pointer",fontFamily:"'Barlow Condensed',sans-serif",fontSize:11,fontWeight:700}}>✎ pago</button></span>);return(<button onClick={()=>abrirPago(p)} style={{padding:"5px 11px",background:C.green,border:"none",color:"#fff",borderRadius:6,cursor:"pointer",fontFamily:"'Barlow Condensed',sans-serif",fontSize:12,fontWeight:800,letterSpacing:1}}>💵 Pagar</button>);})()}
             {/* Pedido de Antonio (23-oct-2026): botón de pago Track Day, para TODOS los pilotos preinscritos sin mirar p.jueves, independiente del pago de inscripción de arriba */}
-            {(()=>{const vt=ventaDeTrack(p);if(vt)return(<span style={{display:"inline-flex",alignItems:"center",gap:4,color:C.green,fontWeight:800,fontFamily:"'Barlow Condensed',sans-serif",fontSize:11}}>✓ Track<span style={{color:C.gray,fontWeight:600}}>{vt.metodo==="bonificado"?"🎁 Bonificado":fmtMon2(vt.total_monto,vt.moneda)}</span><button onClick={()=>abrirPagoTrackEdit(p,vt)} title="Editar pago de Track Day" style={{padding:"2px 6px",background:"transparent",border:`1px solid ${C.orange}`,color:C.orange,borderRadius:6,cursor:"pointer",fontFamily:"'Barlow Condensed',sans-serif",fontSize:10,fontWeight:700}}>✎</button></span>);return(<button onClick={()=>abrirPagoTrack(p)} style={{padding:"5px 9px",background:"transparent",border:`1px solid ${C.orange}`,color:C.orange,borderRadius:6,cursor:"pointer",fontFamily:"'Barlow Condensed',sans-serif",fontSize:11,fontWeight:800,letterSpacing:.5}}>🏁 Track Day</button>);})()}
+            {!p._soloTemp&&(()=>{const vt=ventaDeTrack(p);if(vt)return(<span style={{display:"inline-flex",alignItems:"center",gap:4,color:C.green,fontWeight:800,fontFamily:"'Barlow Condensed',sans-serif",fontSize:11}}>✓ Track<span style={{color:C.gray,fontWeight:600}}>{vt.metodo==="bonificado"?"🎁 Bonificado":fmtMon2(vt.total_monto,vt.moneda)}</span><button onClick={()=>abrirPagoTrackEdit(p,vt)} title="Editar pago de Track Day" style={{padding:"2px 6px",background:"transparent",border:`1px solid ${C.orange}`,color:C.orange,borderRadius:6,cursor:"pointer",fontFamily:"'Barlow Condensed',sans-serif",fontSize:10,fontWeight:700}}>✎</button></span>);return(<button onClick={()=>abrirPagoTrack(p)} style={{padding:"5px 9px",background:"transparent",border:`1px solid ${C.orange}`,color:C.orange,borderRadius:6,cursor:"pointer",fontFamily:"'Barlow Condensed',sans-serif",fontSize:11,fontWeight:800,letterSpacing:.5}}>🏁 Track Day</button>);})()}
             {/* 11-nov-2026 (pedido de Patricia): pago del Seguro, aparte de inscripción y Track Day */}
-            {(()=>{const vs=ventaDeSeg(p);if(vs){const pl=(""+(((vs.items||[])[0]||{}).prod_id||""))==="seguro_4d"?"4d":"3d";return(<span style={{display:"inline-flex",alignItems:"center",gap:4,color:"#2b8fd0",fontWeight:800,fontFamily:"'Barlow Condensed',sans-serif",fontSize:11}}>✓ Seguro {pl==="4d"?"4 días":"3 días"}<span style={{color:C.gray,fontWeight:600}}>{fmtMon2(vs.total_monto,vs.moneda)}</span><button onClick={()=>abrirPagoSegEdit(p,vs)} title="Editar pago del seguro" style={{padding:"2px 6px",background:"transparent",border:"1px solid #2b8fd0",color:"#2b8fd0",borderRadius:6,cursor:"pointer",fontFamily:"'Barlow Condensed',sans-serif",fontSize:10,fontWeight:700}}>✎</button></span>);}return(<button onClick={()=>abrirPagoSeg(p)} style={{padding:"5px 9px",background:"transparent",border:"1px solid #2b8fd0",color:"#2b8fd0",borderRadius:6,cursor:"pointer",fontFamily:"'Barlow Condensed',sans-serif",fontSize:11,fontWeight:800,letterSpacing:.5}}>🛡 Seguro</button>);})()}
+            {!p._soloTemp&&(()=>{const vs=ventaDeSeg(p);if(vs){const pl=(""+(((vs.items||[])[0]||{}).prod_id||""))==="seguro_4d"?"4d":"3d";return(<span style={{display:"inline-flex",alignItems:"center",gap:4,color:"#2b8fd0",fontWeight:800,fontFamily:"'Barlow Condensed',sans-serif",fontSize:11}}>✓ Seguro {pl==="4d"?"4 días":"3 días"}<span style={{color:C.gray,fontWeight:600}}>{fmtMon2(vs.total_monto,vs.moneda)}</span><button onClick={()=>abrirPagoSegEdit(p,vs)} title="Editar pago del seguro" style={{padding:"2px 6px",background:"transparent",border:"1px solid #2b8fd0",color:"#2b8fd0",borderRadius:6,cursor:"pointer",fontFamily:"'Barlow Condensed',sans-serif",fontSize:10,fontWeight:700}}>✎</button></span>);}return(<button onClick={()=>abrirPagoSeg(p)} style={{padding:"5px 9px",background:"transparent",border:"1px solid #2b8fd0",color:"#2b8fd0",borderRadius:6,cursor:"pointer",fontFamily:"'Barlow Condensed',sans-serif",fontSize:11,fontWeight:800,letterSpacing:.5}}>🛡 Seguro</button>);})()}
           </div></td>
           <td style={{padding:"9px 8px",whiteSpace:"nowrap"}}>
             <button onClick={()=>fichaPDF(p)} title="Ficha PDF" style={{padding:"5px 9px",marginRight:5,background:"transparent",border:`1px solid ${CAV}`,color:CAV,borderRadius:6,cursor:"pointer",fontFamily:"'Barlow Condensed',sans-serif",fontSize:11,fontWeight:700}}>🖨 Ficha</button>
@@ -1751,6 +1756,7 @@ const tempActiva=tempDeId(eventoActivo);
 const [temp,setTemp]=useState(tempActiva);
 const [abiertaAnt,setAbiertaAnt]=useState(false);
 const [avisoLock,setAvisoLock]=useState(0);
+useEffect(()=>{setTemp(tempActiva);setAbiertaAnt(false);setAvisoLock(0);},[tempActiva]);
 const bloqueado=temp<tempActiva&&!abiertaAnt;
 const setAdm=v=>{if(bloqueado){setAvisoLock(Date.now());return;}const withTs={...v,_ts:Date.now()};lsSet("gp3_admin",withTs);setAdmRaw(withTs);setAdmEstado("idle");};
 // Sin candado: solo para terminar procesos que ya estaban en marcha (subida de comprobantes).
@@ -1762,7 +1768,7 @@ const guardarAhora=async()=>{
   const r=await guardarConfigVerificado("admin_json",withTs);
   if(r.ok){setAdmEstado("ok");setAdmSavedAt(new Date());}else{setAdmEstado("error");}
 };
-const adjuntarComprobante=(s,i,it,ev)=>{const file=ev.target.files&&ev.target.files[0];if(!file)return;if(file.size>6*1024*1024){alert("El archivo es muy grande (máx 6 MB).");ev.target.value="";return;}const id="cmp_"+Date.now()+"_"+Math.floor(Math.random()*1000);const reader=new FileReader();reader.onload=()=>{const dataB64=String(reader.result).split(",")[1]||"";setCosto(s,i,{comprobante:{id,name:file.name,estado:"subiendo"}});syncSheets("upload_comprobante",{id,fecha:s,item_id:it.id||"",nombre:file.name,mime:file.type||"application/octet-stream",dataB64});};reader.readAsDataURL(file);ev.target.value="";};
+const adjuntarComprobante=(s,i,it,ev)=>{if(bloqueado){setAvisoLock(Date.now());ev.target.value="";return;}const file=ev.target.files&&ev.target.files[0];if(!file)return;if(file.size>6*1024*1024){alert("El archivo es muy grande (máx 6 MB).");ev.target.value="";return;}const id="cmp_"+Date.now()+"_"+Math.floor(Math.random()*1000);const reader=new FileReader();reader.onload=()=>{const dataB64=String(reader.result).split(",")[1]||"";setCosto(s,i,{comprobante:{id,name:file.name,estado:"subiendo"}});syncSheets("upload_comprobante",{id,fecha:s,item_id:it.id||"",nombre:file.name,mime:file.type||"application/octet-stream",dataB64});};reader.readAsDataURL(file);ev.target.value="";};
 useEffect(()=>{let pend=false;Object.values(adm.fechas||{}).forEach(r=>{(r.costos||[]).forEach(c=>{if(c&&c.comprobante&&c.comprobante.estado==="subiendo")pend=true;});});if(!pend)return;const t=setInterval(async()=>{try{const res=await fetch(withKey(SHEETS_URL+"?tipo=comprobantes&t="+Date.now()));const json=await res.json();if(!json||!json.comprobantes)return;const byId={};json.comprobantes.forEach(c=>{byId[c.id]=c.link;});let changed=false;const nf=JSON.parse(JSON.stringify(adm.fechas||{}));Object.keys(nf).forEach(k=>{(nf[k].costos||[]).forEach(c=>{if(c&&c.comprobante&&c.comprobante.estado==="subiendo"&&byId[c.comprobante.id]){c.comprobante={id:c.comprobante.id,name:c.comprobante.name,url:byId[c.comprobante.id],estado:"listo"};changed=true;}});});if(changed)setAdmLibre({...adm,fechas:nf});}catch(e){}},5000);return ()=>clearInterval(t);},[adm]);
 useEffect(()=>{(async()=>{try{
  const res=await fetch(withKey(SHEETS_URL+"?t="+Date.now()));
@@ -2004,7 +2010,7 @@ return(
  </div>
  {temp<tempActiva&&(<div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap",background:"#3a3d48",color:"#fff",borderRadius:10,padding:"10px 14px",fontSize:13}}>
    <span style={{flex:"1 1 260px"}}>🔒 <b>Temporada {temp} {bloqueado?"cerrada · solo consulta.":"reabierta para corregir."}</b> {bloqueado?"Puedes ver y descargar todo; los cambios no se guardan.":"Los cambios se guardan como siempre. Ciérrala al terminar."}</span>
-   {bloqueado?(<Btn small color={C.orange} onClick={()=>{if(window.confirm("¿Reabrir la temporada "+temp+" para corregir? Los cambios se guardarán en Google como siempre."))setAbiertaAnt(true);}}>Reabrir {temp} para corregir</Btn>):(<Btn small outline onClick={()=>setAbiertaAnt(false)}>Volver a cerrar</Btn>)}
+   {bloqueado?(<Btn small color={C.orange} style={{minHeight:40}} onClick={()=>{if(window.confirm("¿Reabrir la temporada "+temp+" para corregir? Los cambios se guardarán en Google como siempre."))setAbiertaAnt(true);}}>Reabrir {temp} para corregir</Btn>):(<Btn small outline style={{minHeight:40}} onClick={()=>setAbiertaAnt(false)}>Volver a cerrar</Btn>)}
  </div>)}
  {bloqueado&&avisoLock>0&&(<div style={{background:C.orange+"18",border:`1px solid ${C.orange}`,color:C.text,borderRadius:8,padding:"8px 12px",fontSize:12}}>Ese cambio no se guardó: la temporada {temp} está cerrada. Toca «Reabrir {temp} para corregir» si de verdad hay que corregir algo.</div>)}
  <GuardarBar estado={admEstado} onGuardar={guardarAhora} label="administración" hora={admSavedAt}/>
@@ -2032,7 +2038,7 @@ return(
            <div style={{borderTop:`1px solid ${C.border}`,paddingTop:10}}>
              <Label>💵 Dólar de ESTA fecha (TC)</Label>
              <NumInput value={f.tc||0} color={C.green} onChange={v=>setFecha(sub,{tc:v})}/>
-             <div style={{fontSize:11,color:C.gray,lineHeight:1.4,marginTop:6}}>{(f.tc&&Number(f.tc)>0)?("Esta fecha convierte los dólares a $"+Number(f.tc).toLocaleString("es-AR")+". Cambiar el dólar de otra fecha NO toca esta."):("En 0 usa el TC general ($"+tc.toLocaleString("es-AR")+"). Carga uno propio para fijar el dólar de esta fecha y que no cambie cuando muevas el general.")}</div>
+             <div style={{fontSize:11,color:C.gray,lineHeight:1.4,marginTop:6}}>{(f.tc&&Number(f.tc)>0)?("Esta fecha convierte los dólares a $"+Number(f.tc).toLocaleString("es-AR")+". Cambiar el dólar de otra fecha NO toca esta."):(temp>=2027?("Carga aquí el dólar de esta fecha. Si lo dejas en 0 usa el general ($"+tc.toLocaleString("es-AR")+"), que solo se cambia en 2026."):("En 0 usa el TC general ($"+tc.toLocaleString("es-AR")+"). Carga uno propio para fijar el dólar de esta fecha y que no cambie cuando muevas el general."))}</div>
            </div>
          </div>
        </Card>
@@ -2279,7 +2285,7 @@ return(
        <div style={{padding:12,display:"flex",flexDirection:"column",gap:10}}>
          <div style={{fontSize:11,color:C.gray,lineHeight:1.4}}>Baja la cartola de movimientos (Excel/CSV) y adjúntala. La app la cruza con tus ventas y gastos.</div>
          <label style={{display:"inline-flex",alignItems:"center",justifyContent:"center",gap:8,cursor:"pointer",padding:"14px 20px",borderRadius:10,border:`2px dashed ${C.green}`,background:C.green+"11",color:C.green,fontFamily:"'Barlow Condensed',sans-serif",fontWeight:700,fontSize:15,letterSpacing:1,textTransform:"uppercase"}}>📎 Adjuntar cartola<input type="file" accept=".xls,.xlsx,.csv,.txt,text/csv,application/vnd.ms-excel" style={{display:"none"}} onChange={adjuntarCartola}/></label>
-         {adm[cartKey+"Archivo"]&&(<div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap",background:C.dark4,border:`1px solid ${C.border}`,borderRadius:8,padding:"8px 12px"}}><span style={{fontSize:18}}>📄</span><div style={{flex:1,minWidth:0}}><div style={{fontSize:13,fontWeight:700}}>{adm[cartKey+"Archivo"]}</div><div style={{fontSize:11,color:C.gray}}>{cartola.length} movimientos · {adm[cartKey+"Fecha"]||""}</div></div><button onClick={()=>setAdm({...adm,cartola:[],cartolaArchivo:"",cartolaFecha:""})} style={{background:"transparent",border:`1px solid ${C.border2}`,color:C.gray,borderRadius:6,padding:"5px 10px",cursor:"pointer",fontSize:11,fontFamily:"'Barlow Condensed',sans-serif",fontWeight:700}}>Quitar</button></div>)}
+         {adm[cartKey+"Archivo"]&&(<div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap",background:C.dark4,border:`1px solid ${C.border}`,borderRadius:8,padding:"8px 12px"}}><span style={{fontSize:18}}>📄</span><div style={{flex:1,minWidth:0}}><div style={{fontSize:13,fontWeight:700}}>{adm[cartKey+"Archivo"]}</div><div style={{fontSize:11,color:C.gray}}>{cartola.length} movimientos · {adm[cartKey+"Fecha"]||""}</div></div><button onClick={()=>setAdm({...adm,[cartKey]:[],[cartKey+"Archivo"]:"",[cartKey+"Fecha"]:""})} style={{background:"transparent",border:`1px solid ${C.border2}`,color:C.gray,borderRadius:6,padding:"5px 10px",cursor:"pointer",fontSize:11,fontFamily:"'Barlow Condensed',sans-serif",fontWeight:700}}>Quitar</button></div>)}
        </div>
      </Card>
      <Card><CardHeader>Cartola del Banco</CardHeader>
@@ -3469,7 +3475,7 @@ const cerrarEvento=async(targetId)=>{
  const tot={};let units=0;const metodos={};
  abiertas.forEach(v=>{units+=v.total_unidades||0;getPagos(v).forEach(p=>{const k=p.metodo||"otro";if(k!=="pendiente")tot[p.moneda]=(tot[p.moneda]||0)+p.monto;if(!metodos[k])metodos[k]={usd:0,ars:0,cnt:0};if(p.moneda==="USD")metodos[k].usd+=p.monto;else metodos[k].ars+=p.monto;metodos[k].cnt++;});});
  let inscritos=0;
- try{const r=await fetch(SHEETS_URL+"?tipo=inscripciones&t="+Date.now());const j=await r.json();const arr=Array.isArray(j)?j:(j.inscripciones||j.data||[]);inscritos=arr.filter(p=>(p.circ_id===tid)||(evx&&p.circuito===nombre)).length;}catch(e){}
+ try{const r=await fetch(SHEETS_URL+"?tipo=inscripciones&t="+Date.now());const j=await r.json();const arr=Array.isArray(j)?j:(j.inscripciones||j.data||[]);inscritos=(tempDeId(tid)>=2027?inscDeFecha(arr,tid):arr.filter(p=>(p.circ_id===tid)||(evx&&p.circuito===nombre))).length;}catch(e){}
  const cierre={id:Date.now(),fecha:HOY,hora:new Date().toLocaleTimeString("es-AR"),evento:nombre,circ_id:tid,vendedor:isAdmin?"Administración":"Francisca",tipo:"evento",totales:tot,unidades:units,numVentas:abiertas.length,metodos,inscritos,ids:abiertas.map(v=>v.id)};
  setCierresDia([cierre,...cierresDia]);
  syncSheets("cierre_dia",{cierre});
@@ -3728,6 +3734,7 @@ const ventaSeguro=(pilot,pagosClean,total,moneda,extra,fechaDia)=>{
  return {id:nuevoIdVenta(),tipo_venta:"seguro",circ_id:circId,fecha:fechaDia||HOY,piloto:nombre,num_piloto:pilot.numero||"",categoria:cat,email_cliente:pilot.email||"",tipo_factura:"CF",cuit:"",empresa:"",metodo:encodeMetodo(pagosClean,moneda),moneda,pagos:pagosClean,items:[{prod_id:pid,cantidad:1,precio_unit:total,total}],total_monto:total,total_unidades:1};
 };
 const registrarSeguro=async(pilot,pagosClean,total,moneda,extra={})=>{
+ if(_esTempId(pilot&&pilot.circ_id)){alert("Elige la fecha (1ª, 2ª…) antes de cobrar.");return;}
  const nuevaVenta=ventaSeguro(pilot,pagosClean,total,moneda,extra);const nombre=nuevaVenta.piloto;
  setVentas(prev=>[nuevaVenta,...prev]);
  setPending(prev=>[nuevaVenta,...prev]);
@@ -3763,6 +3770,7 @@ const trackPagadas=useMemo(()=>{const m={};ventas.filter(v=>v.tipo_venta==="trac
 // Track bonificado (11-nov-2026): el motivo viaja en la columna Empresa ("Bonificado: <motivo>").
 const empresaTrack=(pagosClean,extra)=>{const bon=Array.isArray(pagosClean)&&pagosClean[0]&&pagosClean[0].metodo==="bonificado";if(!bon)return "";const mo=((extra&&extra.motivo)||"").trim();return mo?("Bonificado: "+mo):"Bonificado";};
 const registrarTrackDay=async(pilot,pagosClean,total,moneda,extra={})=>{
+ if(_esTempId(pilot&&pilot.circ_id)){alert("Elige la fecha (1ª, 2ª…) antes de cobrar.");return;}
  const cat=pilot.categoria||"";
  const circId=pilot.circ_id||(CIRCUITOS_BASE.find(c=>c.nombre===pilot.circuito)?.id)||eventoActivo;
  const nombre=((pilot.nombre||"")+" "+(pilot.apellido||"")).trim()||"—";
@@ -3810,6 +3818,7 @@ const registrarPreinscripcion=(d)=>{
  boom("✓ Piloto cargado como preinscripción — "+((d.nombre||"")+" "+(d.apellido||"")).trim());
 };
 const registrarInscripcion=async(pilot,pagosClean,total,moneda,extra={})=>{
+ if(_esTempId(pilot&&pilot.circ_id)){alert("Elige la fecha (1ª, 2ª…) antes de cobrar.");return;}
  const cat=pilot.categoria||"";
  const circId=pilot.circ_id||(CIRCUITOS_BASE.find(c=>c.nombre===pilot.circuito)?.id)||eventoActivo;
  const nombre=((pilot.nombre||"")+" "+(pilot.apellido||"")).trim()||"—";
@@ -4570,7 +4579,7 @@ return(
              {misHoy.length===0?<div style={{textAlign:"center",color:C.gray,padding:"20px 0"}}>Sin ventas hoy.</div>:misHoy.map((v,i)=>{const c=CIRCUITOS_BASE.find(x=>x.id===v.circ_id);const esPend=getPagos(v).some(p=>p.metodo==="pendiente");return(<div key={v.id||i} style={{background:C.dark4,border:`1px solid ${esPend?C.orange:C.border}`,borderRadius:8,padding:"10px 12px"}}><div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8,flexWrap:"wrap"}}><div><span style={{color:C.red,fontFamily:"'Barlow Condensed',sans-serif",fontWeight:900,marginRight:6}}>#{v.num_piloto||"—"}</span><span style={{fontWeight:700}}>{v.piloto}</span>{esPend&&<Badge small color={C.orange}>⏳ pendiente</Badge>}<div style={{fontSize:11,color:C.gray}}>{c?.nombre} · {v.total_unidades} u.</div><div style={{fontSize:10,color:C.gray2,marginTop:2}}>💰 {getPagos(v).map(pg=>metLabel(pg.metodo)+" "+fmt(pg.monto,pg.moneda)).join("  +  ")}</div></div><span style={{fontFamily:"'Barlow Condensed',sans-serif",fontWeight:900,color:C.green,fontSize:16}}>{fmt(v.total_monto,v.moneda)}</span></div></div>);})}
            </div>
          </Card>
-         <PendientesPago ventas={ventas.filter(v=>esNeu(v)&&circuitos.some(c=>c.id===v.circ_id))} onCobrar={marcarPagada} onBorrar={borrarVentaPendiente}/>
+         <PendientesPago ventas={ventas.filter(v=>esNeu(v)&&CIRCUITOS_BASE.some(c=>c.id===v.circ_id))} onCobrar={marcarPagada} onBorrar={borrarVentaPendiente}/>
        </div>);
      })()}
 
