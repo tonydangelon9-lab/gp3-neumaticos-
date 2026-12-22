@@ -246,7 +246,7 @@ const SEED=[{"id": "e0", "date": "2026-01-20", "cat": "LATC", "txt": "Viaje Bras
    Formato: [categoría, inicio, fin, nombre, lugar, país ISO, marcas, nota]
    marcas: p = provisorio · u = por confirmar */
 const REF_VERIF="25-09-2026";
-const REF_VERIF_ANIO={2027:"21-12-2026"}; // 2027: WorldSBK cargado y otros campeonatos quitados el 21-12-2026
+const REF_VERIF_ANIO={2027:"22-12-2026"}; // 2027: WorldSBK y MotoJunior cargados el 21-12-2026; Moto1000GP el 22-12-2026
 function refVerif(y){return REF_VERIF_ANIO[y]||REF_VERIF;}
 const REF_CATS=[
  {"name":"MOTOJUNIOR","color":"#364FC7","desc":"FIM MotoJunior · Moto3 Junior, Moto2 EU, Stock EU y Moto4 European Cup"},
@@ -388,6 +388,16 @@ const REF_RAW=[
  ["MOTO1000GP","2026-09-25","2026-09-27","Moto1000GP · Santa Cruz do Sul","Santa Cruz do Sul","BR","",""],
  ["MOTO1000GP","2026-11-06","2026-11-08","Moto1000GP · Cascavel","Cascavel","BR","","Antes era Cuiabá; cambiado el 5 de agosto."],
  ["MOTO1000GP","2026-12-04","2026-12-06","Moto1000GP · Goiânia (final)","Goiânia","BR","",""],
+ // ---- Moto1000GP 2027 (calendario oficial publicado por el campeonato; imagen recibida de Antonio el 22-12-2026; sin circuitos) ----
+ ["MOTO1000GP","2027-04-30","2027-05-02","Moto1000GP · Etapa 1","Por confirmar","BR","","Circuito aún no publicado."],
+ ["MOTO1000GP","2027-05-14","2027-05-16","Moto1000GP · Etapa 2 (opción 16 may)","Por confirmar","BR","u","El calendario oficial da dos fechas posibles para la Etapa 2: 16 de mayo o 6 de junio. Circuito aún no publicado. Esta opción coincide con la F3 de la Moto4 Latin Cup (San Juan Villicum)."],
+ ["MOTO1000GP","2027-06-04","2027-06-06","Moto1000GP · Etapa 2 (opción 6 jun)","Por confirmar","BR","u","El calendario oficial da dos fechas posibles para la Etapa 2: 16 de mayo o 6 de junio. Circuito aún no publicado."],
+ ["MOTO1000GP","2027-07-02","2027-07-04","Moto1000GP · Etapa 3","Por confirmar","BR","","Circuito aún no publicado."],
+ ["MOTO1000GP","2027-07-23","2027-07-25","Moto1000GP · Etapa 4","Por confirmar","BR","","Circuito aún no publicado."],
+ ["MOTO1000GP","2027-08-20","2027-08-22","Moto1000GP · Etapa 5","Por confirmar","BR","","Circuito aún no publicado. Coincide con la F4 de la Moto4 Latin Cup y la 4ª fecha del CAV (Buenos Aires)."],
+ ["MOTO1000GP","2027-09-24","2027-09-26","Moto1000GP · Etapa 6","Por confirmar","BR","","Circuito aún no publicado."],
+ ["MOTO1000GP","2027-10-22","2027-10-24","Moto1000GP · Etapa 7","Por confirmar","BR","","Circuito aún no publicado. Coincide con la F5 de la Moto4 Latin Cup."],
+ ["MOTO1000GP","2027-11-19","2027-11-21","Moto1000GP · Etapa 8 (final)","Por confirmar","BR","","Circuito aún no publicado. Coincide con la F6 (Gran Final) de la Moto4 Latin Cup."],
  // ---- SuperBike Brasil 2026 (el organizador avisa que puede cambiar) ----
  ["SBK BRASIL","2026-02-15","2026-02-15","SuperBike Brasil · Interlagos","São Paulo (Interlagos)","BR","","Carreras solo el domingo (Carnaval)."],
  ["SBK BRASIL","2026-04-03","2026-04-04","SuperBike Brasil · Interlagos","São Paulo (Interlagos)","BR","",""],
@@ -411,7 +421,7 @@ const REF_STATUS={
  2027:[["MOTOGP","Provisorio, publicado el 25-09-2026. Buenos Aires y Adelaide sujetos a homologación; Austin sujeto a contrato."],
   ["WSBK","Provisorio, publicado el 01-10-2026: 12 fechas, de Phillip Island (19–21 feb) a Shanghái (29–31 oct). Cargado el 21-12-2026."],
   ["MOTOJUNIOR","Provisorio, publicado el 19-10-2026: 7 fechas, de Estoril (30 abr–2 may) a Valencia (24–26 sep). En Brno hay dos días de pruebas antes de la ronda."],
-  ["MOTO1000GP","Aún no publicado (revisado el 21-12-2026)."]]};
+  ["MOTO1000GP","Según la imagen oficial del campeonato (recibida el 22-12-2026): 8 etapas, del 2 de mayo al 21 de noviembre. Sin circuitos todavía; la Etapa 2 tiene dos fechas posibles (16 may o 6 jun)."]]};
 const REF_IDS=new Set(REF_EVENTS.map(e=>e.id));
 const REF_DESC={MOTOGP:'MotoGP · Mundial de Velocidad (Moto2 y Moto3 corren el mismo fin de semana)',WSBK:'WorldSBK · Mundial de Superbike (con WorldSSP y WorldSPB)',CIV:'CIV · Campionato Italiano Velocità',MOTO1000GP:'Moto1000GP · Campeonato brasileño'};
 // Estas categorías de referencia no se agregan a CATS (MOTOJUNIOR sí está en CATS desde el 01-10-2026,
