@@ -508,15 +508,17 @@ ventas.forEach(v=>{
  v.items.forEach((item,idx)=>{
    const esTrack=(""+(item.prod_id||"")).indexOf("trackday")===0||v.tipo_venta==="trackday";
    const esSeg=(""+(item.prod_id||"")).indexOf("seguro_")===0||v.tipo_venta==="seguro";
+   const esLic=(""+(item.prod_id||"")).indexOf("licencia_")===0||v.tipo_venta==="licencia";
+   if(esLic)return; // licencia CAMOD: sin monto, no va al detalle de ventas
    const p=(esTrack||esSeg)?null:prods.find(x=>x.id===item.prod_id);
    rowsDetalle.push([v.id,v.fecha,c?.nombre||"",v.num_piloto||"",v.piloto,v.categoria,v.email_cliente,v.tipo_factura==="FAC"?"Factura":"CF",v.cuit||"",v.empresa||"",getPagos(v).map(pg=>(metLabels[pg.metodo]||pg.metodo)+" "+Math.round(pg.monto).toLocaleString("es-AR")+" "+pg.moneda).join(" + "),v.moneda,esTrack?"Track Day":esSeg?"Seguro (CAMOD)":(p?.label||item.prod_id),esTrack?"Track Day":esSeg?"Seguro (CAMOD)":(p?.tipo||""),item.cantidad,item.precio_unit||"",item.total||"",idx===0?v.total_monto:""].join(S));
  });
 });
 const metodos={};
-ventas.forEach(v=>{getPagos(v).forEach(pg=>{const k=pg.metodo;if(!metodos[k])metodos[k]={label:metLabels[k]||k,usd:0,ars:0,cnt:0,uni:0};if(pg.moneda==="USD")metodos[k].usd+=pg.monto;else metodos[k].ars+=pg.monto;metodos[k].cnt++;});metodos[getPagos(v)[0].metodo]&&(metodos[getPagos(v)[0].metodo].uni+=(v.total_unidades||0));});
+ventas.forEach(v=>{if(v.tipo_venta==="licencia")return;getPagos(v).forEach(pg=>{const k=pg.metodo;if(!metodos[k])metodos[k]={label:metLabels[k]||k,usd:0,ars:0,cnt:0,uni:0};if(pg.moneda==="USD")metodos[k].usd+=pg.monto;else metodos[k].ars+=pg.monto;metodos[k].cnt++;});metodos[getPagos(v)[0].metodo]&&(metodos[getPagos(v)[0].metodo].uni+=(v.total_unidades||0));});
 const totUSD=ventas.reduce((s,v)=>s+getPagos(v).filter(p=>p.moneda==="USD"&&p.metodo!=="pendiente").reduce((a,p)=>a+p.monto,0),0);
 const totARS=ventas.reduce((s,v)=>s+getPagos(v).filter(p=>p.moneda==="ARS"&&p.metodo!=="pendiente").reduce((a,p)=>a+p.monto,0),0);
-const resumenRows=[["RESUMEN DE CAJA","","","",""],[""],["Método de Pago","N° Ventas","Unidades","Total USD","Total ARS"],...Object.values(metodos).map(m=>[m.label,m.cnt,m.uni,m.usd>0?m.usd:"",m.ars>0?m.ars:""]),[""],["TOTALES GENERALES","","","",""],["Total USD","","",totUSD,""],["Total ARS","","","",totARS],["Total clientes","",ventas.length,"",""],["Total neumáticos","",ventas.reduce((s,v)=>s+(v.total_unidades||0),0),"",""],["Facturas Empresa","",ventas.filter(v=>v.tipo_factura==="FAC").length,"",""],["Consumidor Final","",ventas.filter(v=>v.tipo_factura==="CF").length,"",""]].map(r=>r.join(S));
+const resumenRows=[["RESUMEN DE CAJA","","","",""],[""],["Método de Pago","N° Ventas","Unidades","Total USD","Total ARS"],...Object.values(metodos).map(m=>[m.label,m.cnt,m.uni,m.usd>0?m.usd:"",m.ars>0?m.ars:""]),[""],["TOTALES GENERALES","","","",""],["Total USD","","",totUSD,""],["Total ARS","","","",totARS],["Total clientes","",ventas.filter(v=>v.tipo_venta!=="licencia").length,"",""],["Total neumáticos","",ventas.reduce((s,v)=>s+(v.tipo_venta==="licencia"?0:(v.total_unidades||0)),0),"",""],["Facturas Empresa","",ventas.filter(v=>v.tipo_factura==="FAC").length,"",""],["Consumidor Final","",ventas.filter(v=>v.tipo_factura==="CF").length,"",""]].map(r=>r.join(S));
 const stkRows=prods.map(p=>{const s=stock[p.id]||{bodega:0,transito:0,flotante:0};const tot=(s.transito||0)+(s.bodega||0)+(s.flotante||0);return[p.label,p.tipo||"",s.transito||0,s.bodega||0,s.flotante||0,tot].join(S);});
 const csv=BOM+["DETALLE DE VENTAS — GP3 Sports LATAM — CAV "+([...new Set((ventas||[]).map(v=>tempDeId(v.circ_id)))].sort().join("-")||tempDeId(getCircuitoActivo().id)),colsDetalle.join(S),...rowsDetalle,"","",...resumenRows,"","","STOCK AL CIERRE",["Producto","Tipo","Tránsito","Bodega","Flotante","Total"].join(S),...stkRows].join("\n");
 try{const blob=new Blob([csv],{type:"text/csv;charset=utf-8;"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="GP3_Cierre_"+HOY+".csv";document.body.appendChild(a);a.click();document.body.removeChild(a);setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(e){alert("Error al exportar");}
@@ -772,7 +774,7 @@ function SuperbikeLista(){
  );
 }
 
-function InscripcionesPanel({eventoActivo,aranceles,tcApp,onPagar,onEditarPago,inscPagadas,inscVentas,onBorrarVenta,pilotosDB,onNuevoPiloto,onCrearPreinscripcion,usdFijos,onPagarTrack,onEditarPagoTrack,trackPagadas,onPagarSeguro,onEditarPagoSeguro,seguroPagadas,trackVentas,seguroVentas}){
+function InscripcionesPanel({eventoActivo,aranceles,tcApp,onPagar,onEditarPago,inscPagadas,inscVentas,onBorrarVenta,pilotosDB,onNuevoPiloto,onCrearPreinscripcion,usdFijos,onPagarTrack,onEditarPagoTrack,trackPagadas,onPagarSeguro,onEditarPagoSeguro,seguroPagadas,trackVentas,seguroVentas,licenciaPagadas,onRegistrarLicencia}){
 const CAV="#1f93bf";
 const CATS=["GP3 Amateur","GP3 Experto","GP3 Promocional","SBK Pro","SBK Experto","SBK Senior","SBK Promocional","SBK Amateur","Sportbike","600 SSP"];
 // Pedido de Antonio (23-oct-2026): botón de pago "Track Day" por piloto, independiente de la
@@ -791,7 +793,7 @@ const [ed,setEd]=useState({});
 const [fFecha,setFFecha]=useState(eventoActivo||"todas");
 const [tempI,setTempI]=useState(tempDeId(eventoActivo));
 useEffect(()=>{if(eventoActivo){setFFecha(eventoActivo);setTempI(tempDeId(eventoActivo));}},[eventoActivo]);
-const ARA=aranceles||{};const PAG=inscPagadas||{};const PAGT=trackPagadas||{};const PAGS=seguroPagadas||{};
+const ARA=aranceles||{};const PAG=inscPagadas||{};const PAGT=trackPagadas||{};const PAGS=seguroPagadas||{};const PAGL=licenciaPagadas||{};
 const normNom=s=>(""+(s||"")).normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\s+/g," ").trim();
 const ventaDe=p=>{const nom=normNom((p.nombre||"")+" "+(p.apellido||""));return PAG[nom+"|"+(p.circ_id||"")]||null;};
 const ventaDeTrack=p=>{const nom=normNom((p.nombre||"")+" "+(p.apellido||""));return PAGT[nom+"|"+(p.circ_id||"")]||null;};
@@ -1014,6 +1016,7 @@ const cobrarExtrasFicha=(efPil,previo)=>{const efP={...efPil,circ_id:efPil.circ_
 // Datos de la ficha para mostrar: lo que ya está pagado, lo que se cobra ahora y el total (también en modo manual, por el nombre escrito).
 const fichaInfo=()=>{if(!pagar)return {tYa:null,sYa:null,tc:null,sc:null,txt:"$ 0",extras:false};const efP=(manualMode||pagar.__manual)?{nombre:(manualPil.nombre||"").trim(),apellido:"",circ_id:(pagar.circ_id||(fFecha!=="todas"?fFecha:eventoActivo))}:{...pagar,circ_id:pagar.circ_id||(fFecha!=="todas"?fFecha:eventoActivo)};const tYa=efP.nombre?ventaDeTrack(efP):null;const sYa=efP.nombre?ventaDeSeg(efP):null;const tc=(fTrack!=="no"&&!tYa)?fTrackCalc():null;const sc=(fSeg!=="no"&&!sYa)?fSegCalc():null;const tot={ARS:0,USD:0};const add=(m,mon)=>{tot[mon==="USD"?"USD":"ARS"]+=Number(m)||0;};if(!soloTrack)(pagos||[]).forEach(p=>add(p.monto,p.moneda));if(tc)add(tc.monto,tc.moneda);if(sc)add(sc.monto,sc.moneda);const txt=[tot.ARS>0?fmtMon2(tot.ARS,"ARS"):null,tot.USD>0?fmtMon2(tot.USD,"USD"):null].filter(Boolean).join(" + ")||"$ 0";return {tYa,sYa,tc,sc,txt,extras:!!(tc||sc)};};
 const ventaDeSeg=p=>{const nom=normNom((p.nombre||"")+" "+(p.apellido||""));return PAGS[nom+"|"+(p.circ_id||"")]||null;};
+const ventaDeLic=p=>{const nom=normNom((p.nombre||"")+" "+(p.apellido||""));return PAGL[nom+"|"+tempDeId(p.circ_id)]||null;};
 const [pagarSeg,setPagarSeg]=useState(null);
 const [segEdit,setSegEdit]=useState(null);
 const [segPlan,setSegPlan]=useState("3d");
@@ -1374,6 +1377,8 @@ return(
             {!p._soloTemp&&(()=>{const vt=ventaDeTrack(p);if(vt)return(<span style={{display:"inline-flex",alignItems:"center",gap:4,color:C.green,fontWeight:800,fontFamily:"'Barlow Condensed',sans-serif",fontSize:11}}>✓ Track<span style={{color:C.gray,fontWeight:600}}>{vt.metodo==="bonificado"?"🎁 Bonificado":fmtMon2(vt.total_monto,vt.moneda)}</span><button onClick={()=>abrirPagoTrackEdit(p,vt)} title="Editar pago de Track Day" style={{padding:"2px 6px",background:"transparent",border:`1px solid ${C.orange}`,color:C.orange,borderRadius:6,cursor:"pointer",fontFamily:"'Barlow Condensed',sans-serif",fontSize:10,fontWeight:700}}>✎</button></span>);return(<button onClick={()=>abrirPagoTrack(p)} style={{padding:"5px 9px",background:"transparent",border:`1px solid ${C.orange}`,color:C.orange,borderRadius:6,cursor:"pointer",fontFamily:"'Barlow Condensed',sans-serif",fontSize:11,fontWeight:800,letterSpacing:.5}}>🏁 Track Day</button>);})()}
             {/* 11-nov-2026 (pedido de Patricia): pago del Seguro, aparte de inscripción y Track Day */}
             {!p._soloTemp&&(()=>{const vs=ventaDeSeg(p);if(vs){const pl=(""+(((vs.items||[])[0]||{}).prod_id||""))==="seguro_4d"?"4d":"3d";return(<span style={{display:"inline-flex",alignItems:"center",gap:4,color:"#2b8fd0",fontWeight:800,fontFamily:"'Barlow Condensed',sans-serif",fontSize:11}}>✓ Seguro {pl==="4d"?"4 días":"3 días"}<span style={{color:C.gray,fontWeight:600}}>{fmtMon2(vs.total_monto,vs.moneda)}</span><button onClick={()=>abrirPagoSegEdit(p,vs)} title="Editar pago del seguro" style={{padding:"2px 6px",background:"transparent",border:"1px solid #2b8fd0",color:"#2b8fd0",borderRadius:6,cursor:"pointer",fontFamily:"'Barlow Condensed',sans-serif",fontSize:10,fontWeight:700}}>✎</button></span>);}return(<button onClick={()=>abrirPagoSeg(p)} style={{padding:"5px 9px",background:"transparent",border:"1px solid #2b8fd0",color:"#2b8fd0",borderRadius:6,cursor:"pointer",fontFamily:"'Barlow Condensed',sans-serif",fontSize:11,fontWeight:800,letterSpacing:.5}}>🛡 Seguro</button>);})()}
+            {/* 25-dic-2026 (pedido de Antonio): licencia CAMOD, casilla sin monto que vale toda la temporada; la técnica la exige */}
+            {!p._soloTemp&&(()=>{const vl=ventaDeLic(p);const nomL=((p.nombre||"")+" "+(p.apellido||"")).trim()||"—";const tL=tempDeId(p.circ_id);if(vl)return(<span style={{display:"inline-flex",alignItems:"center",gap:4,color:"#6a4fc9",fontWeight:800,fontFamily:"'Barlow Condensed',sans-serif",fontSize:11}}>✓ Licencia {tL}<button onClick={()=>{const pin=prompt("PIN admin para quitar esta licencia:");if(pin!==ADMIN_PIN){if(pin!=null)alert("PIN incorrecto");return;}if(!window.confirm("¿Quitar la licencia "+tL+" de "+nomL+"?"))return;onBorrarVenta&&onBorrarVenta(vl.id);}} title="Quitar licencia (PIN admin)" style={{padding:"2px 6px",background:"transparent",border:"1px solid #6a4fc9",color:"#6a4fc9",borderRadius:6,cursor:"pointer",fontFamily:"'Barlow Condensed',sans-serif",fontSize:10,fontWeight:700}}>✕</button></span>);return(<button onClick={()=>{if(!window.confirm("¿Registrar la licencia CAMOD "+tL+" de "+nomL+"?\n\nConfírmalo solo si viste su licencia vigente. Vale para toda la temporada y no suma a la caja (sin monto)."))return;onRegistrarLicencia&&onRegistrarLicencia(p);}} style={{padding:"5px 9px",background:"transparent",border:"1px solid #6a4fc9",color:"#6a4fc9",borderRadius:6,cursor:"pointer",fontFamily:"'Barlow Condensed',sans-serif",fontSize:11,fontWeight:800,letterSpacing:.5}}>🪪 Licencia</button>);})()}
           </div></td>
           <td style={{padding:"9px 8px",whiteSpace:"nowrap"}}>
             <button onClick={()=>fichaPDF(p)} title="Ficha PDF" style={{padding:"5px 9px",marginRight:5,background:"transparent",border:`1px solid ${CAV}`,color:CAV,borderRadius:6,cursor:"pointer",fontFamily:"'Barlow Condensed',sans-serif",fontSize:11,fontWeight:700}}>🖨 Ficha</button>
@@ -1806,8 +1811,8 @@ const fmtA=n=>"$ "+Math.round(n||0).toLocaleString("es-AR");
 const costoUnit=(pid,tcX)=>{const c=costosNeu&&costosNeu[pid];if(!c)return 0;const tcV=(tcX&&tcX>0)?tcX:tc;return c.moneda==="USD"?(c.valor||0)*tcV:(c.valor||0);};
 const esFacturado=m=>{m=(""+(m||"")).toLowerCase();if(m.includes("transfer"))return true;if(m.includes("efectivo")||m.includes("dolar")||m==="usd"||m.includes("vip"))return false;if(m.includes("debito")||m.includes("credito")||m.includes("mercado")||m.includes("post")||m.includes("tarjeta"))return true;return false;};
 const facturaSplit=circId=>{
- const arr=[...ventas.filter(v=>v.circ_id===circId&&v.tipo_venta!=="seguro")]; // seguro: por cuenta de CAMOD, no se factura (11-nov-2026)
- cierres.forEach(c=>{if(c.circ_id===circId&&Array.isArray(c.ventas))arr.push(...c.ventas.filter(v=>v.tipo_venta!=="seguro"));});
+ const arr=[...ventas.filter(v=>v.circ_id===circId&&v.tipo_venta!=="seguro"&&v.tipo_venta!=="licencia")]; // licencia: sin monto (25-dic-2026); seguro: por cuenta de CAMOD, no se factura (11-nov-2026)
+ cierres.forEach(c=>{if(c.circ_id===circId&&Array.isArray(c.ventas))arr.push(...c.ventas.filter(v=>v.tipo_venta!=="seguro"&&v.tipo_venta!=="licencia"));});
  const tcF=tcDe(circId);
  let fact=0,nofact=0;const detFact={},detNoFact={};
  arr.forEach(v=>{const pidioFactura=v.tipo_factura==="FAC";getPagos(v).forEach(p=>{if((p.metodo||"")==="pendiente")return;const ars=p.moneda==="USD"?(p.monto||0)*tcF:(p.monto||0);if(ars<=0)return;const tv=v.tipo_venta||"neumatico";if(pidioFactura||esFacturado(p.metodo)){fact+=ars;detFact[tv]=(detFact[tv]||0)+ars;}else{nofact+=ars;detNoFact[tv]=(detNoFact[tv]||0)+ars;}});});
@@ -2102,7 +2107,7 @@ return(
          const filas=[];
          const juntar=(v)=>{
            if(v.circ_id!==sub)return;
-           if(v.tipo_venta==="seguro")return; // por cuenta de CAMOD, no lo factura GP3
+           if(v.tipo_venta==="seguro"||v.tipo_venta==="licencia")return; // seguro: por cuenta de CAMOD, no lo factura GP3; licencia: sin monto
            let fact=0;const mets=new Set();
            const pidioFactura=v.tipo_factura==="FAC";
            getPagos(v).forEach(p=>{if((p.metodo||"")==="pendiente")return;const okF=pidioFactura||esFacturado(p.metodo);if(!okF)return;const ars=p.moneda==="USD"?(p.monto||0)*tcF:(p.monto||0);if(ars<=0)return;fact+=ars;mets.add((""+(p.metodo||"")).includes("transfer")?"Transferencia":esFacturado(p.metodo)?"Débito/Tarjeta":"Efectivo (con factura)");});
@@ -2159,9 +2164,9 @@ return(
            </div>
          </div>
        </Card>
-      <DesglosePagos tc={tc} titulo="💰 Toda la fecha — cómo ingresó (🧾 marca lo facturable)" ventas={(()=>{const a=[...ventas.filter(v=>v.circ_id===sub&&v.tipo_venta!=="seguro")];cierres.forEach(c=>{if(c.circ_id===sub&&Array.isArray(c.ventas))a.push(...c.ventas.filter(v=>v.tipo_venta!=="seguro"));});return a;})()}/>
+      <DesglosePagos tc={tc} titulo="💰 Toda la fecha — cómo ingresó (🧾 marca lo facturable)" ventas={(()=>{const a=[...ventas.filter(v=>v.circ_id===sub&&v.tipo_venta!=="seguro"&&v.tipo_venta!=="licencia")];cierres.forEach(c=>{if(c.circ_id===sub&&Array.isArray(c.ventas))a.push(...c.ventas.filter(v=>v.tipo_venta!=="seguro"&&v.tipo_venta!=="licencia"));});return a;})()}/>
       {r.segCantVentas>0&&(<DesglosePagos tc={tc} sinFactura titulo="🛡 Seguros — cobrados por cuenta de CAMOD (aparte: no es ingreso de GP3)" ventas={r.segVentas}/>)}
-      {r.segCantVentas>0&&(<DesglosePagos tc={tc} sinFactura titulo="💰 TODO LO QUE ENTRÓ EN LA FECHA (incluye seguros) — para cuadrar caja y banco" ventas={(()=>{const a=[...ventas.filter(v=>v.circ_id===sub)];cierres.forEach(c=>{if(c.circ_id===sub&&Array.isArray(c.ventas))a.push(...c.ventas);});return a;})()}/>)}
+      {r.segCantVentas>0&&(<DesglosePagos tc={tc} sinFactura titulo="💰 TODO LO QUE ENTRÓ EN LA FECHA (incluye seguros) — para cuadrar caja y banco" ventas={(()=>{const a=[...ventas.filter(v=>v.circ_id===sub&&v.tipo_venta!=="licencia")];cierres.forEach(c=>{if(c.circ_id===sub&&Array.isArray(c.ventas))a.push(...c.ventas.filter(v=>v.tipo_venta!=="licencia"));});return a;})()}/>)}
       <Card style={{border:`1px solid ${r.resultado>=0?C.green:C.red}`}}><CardHeader>Resultado de la Fecha</CardHeader>
          <div style={{padding:12,display:"flex",flexDirection:"column",gap:6}}>
            {[["Ingresos totales (neto)",r.ingresos,C.green],["(−) Costo neumáticos",-r.costoNeu,C.gray],["(−) Costo carrera",-r.costoCarrera,C.gray]].map(([l,v,col],i)=>(<div key={i} style={{display:"flex",justifyContent:"space-between"}}><span style={{color:C.gray,fontSize:13}}>{l}</span><span style={{fontFamily:"'Barlow Condensed',sans-serif",fontWeight:700,color:col}}>{fmtA(v)}</span></div>))}
@@ -3476,7 +3481,7 @@ const cerrarEvento=async(targetId)=>{
  if(abiertas.length===0){boom("No hay ventas abiertas en "+nombre,true);return;}
  if(!window.confirm("¿Cerrar el evento "+nombre+"?\n\nSe archivan "+abiertas.length+" venta(s). NO se borran: siguen sumando en el consolidado (utilidad y ventas)."))return;
  const tot={};let units=0;const metodos={};
- abiertas.forEach(v=>{units+=v.total_unidades||0;getPagos(v).forEach(p=>{const k=p.metodo||"otro";if(k!=="pendiente")tot[p.moneda]=(tot[p.moneda]||0)+p.monto;if(!metodos[k])metodos[k]={usd:0,ars:0,cnt:0};if(p.moneda==="USD")metodos[k].usd+=p.monto;else metodos[k].ars+=p.monto;metodos[k].cnt++;});});
+ abiertas.forEach(v=>{if(v.tipo_venta==="licencia")return;units+=v.total_unidades||0;getPagos(v).forEach(p=>{const k=p.metodo||"otro";if(k!=="pendiente")tot[p.moneda]=(tot[p.moneda]||0)+p.monto;if(!metodos[k])metodos[k]={usd:0,ars:0,cnt:0};if(p.moneda==="USD")metodos[k].usd+=p.monto;else metodos[k].ars+=p.monto;metodos[k].cnt++;});});
  let inscritos=0;
  try{const r=await fetch(SHEETS_URL+"?tipo=inscripciones&t="+Date.now());const j=await r.json();const arr=Array.isArray(j)?j:(j.inscripciones||j.data||[]);inscritos=(tempDeId(tid)>=2027?inscDeFecha(arr,tid):arr.filter(p=>(p.circ_id===tid)||(evx&&p.circuito===nombre))).length;}catch(e){}
  const cierre={id:Date.now(),fecha:HOY,hora:new Date().toLocaleTimeString("es-AR"),evento:nombre,circ_id:tid,vendedor:isAdmin?"Administración":"Francisca",tipo:"evento",totales:tot,unidades:units,numVentas:abiertas.length,metodos,inscritos,ids:abiertas.map(v=>v.id)};
@@ -3765,6 +3770,30 @@ const editarPagoSeguro=async(ventaVieja,pilot,pagosClean,total,moneda,extra={})=
  if(ok&&borrOk){boom("✓ Seguro actualizado — "+nombre);}
  else{boom("✗ No se pudo confirmar el cambio del seguro de "+nombre+" — revisa y vuelve a intentar",true);}
 };
+// Licencia CAMOD (25-dic-2026, pedido de Antonio): casilla en la caja, sin monto. Se guarda como
+// venta tipo_venta:"licencia", prod_id "licencia_camod", total 0, método "registrada". Vale para toda
+// la temporada (se registra una vez). No suma a ingresos, no se factura y no entra en la caja total.
+// La leen la Técnica CAV (para habilitar la revisión) y SyncPista (app GP3 Pista).
+const licenciaPagadas=useMemo(()=>{const m={};ventas.filter(v=>v.tipo_venta==="licencia").forEach(v=>{const k=_normNom(v.piloto)+"|"+tempDeId(v.circ_id);if(!m[k])m[k]=v;});return m;},[ventas]);
+const _licEnCurso=useRef(new Set());
+const registrarLicencia=async(pilot)=>{
+ if(_esTempId(pilot&&pilot.circ_id)){alert("Elige la fecha (1ª, 2ª…) antes de registrar la licencia.");return;}
+ const circId=pilot.circ_id||eventoActivo;
+ const nombre=((pilot.nombre||"")+" "+(pilot.apellido||"")).trim()||"—";
+ const _kL=_normNom(nombre)+"|"+tempDeId(circId);
+ if(licenciaPagadas[_kL]||_licEnCurso.current.has(_kL))return; // doble clic o ya registrada
+ _licEnCurso.current.add(_kL);setTimeout(()=>_licEnCurso.current.delete(_kL),8000);
+ const nv={id:nuevoIdVenta(),tipo_venta:"licencia",circ_id:circId,fecha:HOY,piloto:nombre,num_piloto:pilot.numero||"",categoria:pilot.categoria||"",email_cliente:pilot.email||"",tipo_factura:"CF",cuit:"",empresa:"",metodo:"registrada",moneda:"ARS",pagos:[{metodo:"registrada",moneda:"ARS",monto:0}],items:[{prod_id:"licencia_camod",cantidad:1,precio_unit:0,total:0}],total_monto:0,total_unidades:1};
+ setVentas(prev=>[nv,...prev]);
+ setPending(prev=>[nv,...prev]);
+ boom("Guardando licencia de "+nombre+"…");
+ await syncSheets("venta",{venta:nv});
+ await new Promise(r=>setTimeout(r,900));
+ const ok=await verificarVentaGuardada(nv.id);
+ cargarDesdeSheet();
+ if(ok){boom("✓ Licencia registrada — "+nombre);}
+ else{boom("✗ No se pudo confirmar la licencia de "+nombre+" — revisa conexión y vuelve a intentar",true);}
+};
 const inscPagadas=useMemo(()=>{const m={};ventas.filter(v=>v.tipo_venta==="inscripcion").forEach(v=>{const k=_normNom(v.piloto)+"|"+(v.circ_id||"");m[k]=v;});return m;},[ventas]);
 // Pago de Track Day por piloto (pedido de Antonio, 23-oct-2026) — independiente del pago de
 // inscripción: mismo patrón que inscPagadas/registrarInscripcion/editarPagoInscripcion de arriba,
@@ -3912,7 +3941,7 @@ const cargarDesdeSheet=async()=>{try{
      const itemsFull=items.map((it,k)=>({prod_id:it.prod_id,cantidad:it.cantidad,precio_unit:it.cantidad>0?Math.round(brutos[k]*factor/it.cantidad):0,total:Math.round(brutos[k]*factor)}));
      const _dec=decodeMetodo((row[10]||"").toString(),moneda,totalMonto);
      const _pid0=(items[0]&&items[0].prod_id)||"";
-     const _tv=(""+_pid0).indexOf("entrada_")===0?"entrada":(""+_pid0).indexOf("inscripcion_")===0?"inscripcion":(""+_pid0).indexOf("merch_")===0?"merch":(""+_pid0)==="trackday"?"trackday":(""+_pid0).indexOf("seguro_")===0?"seguro":"neumatico";
+     const _tv=(""+_pid0).indexOf("entrada_")===0?"entrada":(""+_pid0).indexOf("inscripcion_")===0?"inscripcion":(""+_pid0).indexOf("merch_")===0?"merch":(""+_pid0)==="trackday"?"trackday":(""+_pid0).indexOf("seguro_")===0?"seguro":(""+_pid0).indexOf("licencia_")===0?"licencia":"neumatico";
      let _pp="",_pa=[],_com="",_c2=null,_man=false;if(_tv==="inscripcion"){const _emp=(row[9]||"").toString();if(_emp.indexOf("{")===0){try{const _o=JSON.parse(_emp);_pp=_o.pp||"";_pa=Array.isArray(_o.pa)?_o.pa:[];_com=_o.com||"";_c2=_o.c2||null;_man=!!_o.man;}catch(e){}}}
      remoto.push({id,tipo_venta:_tv,fecha:(row[1]||"").toString(),circ_id:(row[2]||"").toString(),num_piloto:(row[3]||"").toString(),piloto:(row[4]||"").toString(),categoria:(row[5]||"").toString(),email_cliente:(row[6]||"").toString(),tipo_factura:row[7]==="Factura"?"FAC":"CF",cuit:(row[8]||"").toString(),empresa:(row[9]||"").toString(),metodo:_dec.metodo,vip_code:(_dec.metodo==="vip_qr"?(row[8]||"").toString():undefined),pulsera_piloto:_pp,pulseras_acomp:_pa,comentario:_com,insc_cat2:_c2,insc_manual:_man,pagos:_dec.pagos,moneda,items:itemsFull,total_monto:totalMonto,total_unidades:unidades});
    }
@@ -4671,8 +4700,8 @@ return(
          <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(120px,1fr))",gap:12}}>
            <StatBox label="Total USD" value={fmt(totales["USD"]||0,"USD")} color={C.green}/>
            <StatBox label="Total ARS" value={fmt(totales["ARS"]||0,"ARS")} color={C.yellow}/>
-           <StatBox label="Ventas" value={ventas.length} color={C.text}/>
-           <StatBox label="Neumáticos" value={ventas.reduce((s,v)=>s+(v.total_unidades||0),0)} color={C.red}/>
+           <StatBox label="Ventas" value={ventas.filter(v=>v.tipo_venta!=="licencia").length} color={C.text}/>
+           <StatBox label="Neumáticos" value={ventas.reduce((s,v)=>s+(v.tipo_venta==="licencia"?0:(v.total_unidades||0)),0)} color={C.red}/>
          </div>
 {vF.length>0&&<DesglosePagos ventas={vF} tc={tcApp} titulo="💰 Neumáticos — cómo ingresó la plata"/>}
         <Card><CardHeader>Ventas — {vF.length}</CardHeader>
@@ -4825,7 +4854,7 @@ return(
      {tab==="admin"&&isAdmin&&(<AdminPanel ventas={ventas} cierres={cierres} costosNeu={costosNeu} eventoActivo={eventoActivo} merchItems={merchItems} inicio={admInicio}/>)}
      {tab==="vip"&&isAdmin&&(<VipStaffPanel/>)}
     {tab==="calendario"&&(<Card style={{padding:0,overflow:"hidden"}}><iframe src="/calendario.html" title="Calendario" style={{width:"100%",height:"calc(100vh - 200px)",minHeight:600,border:"none",display:"block"}}/></Card>)}
-     {tab==="inscripciones"&&(isAdmin||modo==="inscripcion")&&(<InscripcionesPanel eventoActivo={eventoActivo} aranceles={aranceles} tcApp={tcApp} onPagar={registrarInscripcion} onEditarPago={editarPagoInscripcion} inscPagadas={inscPagadas} inscVentas={ventas.filter(v=>v.tipo_venta==="inscripcion")} onBorrarVenta={borrarVentaInsc} pilotosDB={todosLosPilotos} onNuevoPiloto={registrarPilotoNuevo} onCrearPreinscripcion={registrarPreinscripcion} usdFijos={usdFijos} onPagarTrack={registrarTrackDay} onEditarPagoTrack={editarPagoTrackDay} trackPagadas={trackPagadas} onPagarSeguro={registrarSeguro} onEditarPagoSeguro={editarPagoSeguro} seguroPagadas={seguroPagadas} trackVentas={ventas.filter(v=>v.tipo_venta==="trackday")} seguroVentas={ventas.filter(v=>v.tipo_venta==="seguro")}/>)}
+     {tab==="inscripciones"&&(isAdmin||modo==="inscripcion")&&(<InscripcionesPanel eventoActivo={eventoActivo} aranceles={aranceles} tcApp={tcApp} onPagar={registrarInscripcion} onEditarPago={editarPagoInscripcion} inscPagadas={inscPagadas} inscVentas={ventas.filter(v=>v.tipo_venta==="inscripcion")} onBorrarVenta={borrarVentaInsc} pilotosDB={todosLosPilotos} onNuevoPiloto={registrarPilotoNuevo} onCrearPreinscripcion={registrarPreinscripcion} usdFijos={usdFijos} onPagarTrack={registrarTrackDay} onEditarPagoTrack={editarPagoTrackDay} trackPagadas={trackPagadas} onPagarSeguro={registrarSeguro} onEditarPagoSeguro={editarPagoSeguro} seguroPagadas={seguroPagadas} trackVentas={ventas.filter(v=>v.tipo_venta==="trackday")} seguroVentas={ventas.filter(v=>v.tipo_venta==="seguro")} licenciaPagadas={licenciaPagadas} onRegistrarLicencia={registrarLicencia}/>)}
 
    </main>
    <footer style={{background:C.dark2,borderTop:`1px solid ${C.border}`,padding:"10px 16px",textAlign:"center",flexShrink:0}}>

@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Técnica CAV · GP3</title>
+<link rel="manifest" href="/tecnica-cav.webmanifest">
+<meta name="theme-color" content="#ffffff">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Técnica CAV">
+<link rel="apple-touch-icon" href="/app-admin-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700;800&display=swap">
+<style>
+/* Módulo de revisión técnica CAV (v2026.12.25-D). Mismo estilo del panel: fondo claro, rojo GP3, Barlow. */
+:root{--red:#E8001D;--bg:#f4f5f8;--card:#fff;--f:#eceef3;--line:#e3e5ec;--line2:#d2d5e0;--ink:#16161d;--gray:#5c5c70;--gray2:#8a8aa0;
+ --ok:#006b4b;--okbg:#e2f5ee;--obs:#9a5b00;--obsbg:#fdf0d8;--rech:#c4001a;--rechbg:#fde3e6;--sin:#5c5c70;--sinbg:#eceef3}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 'Barlow',system-ui,-apple-system,'Segoe UI',Arial,sans-serif;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.cond{font-family:'Barlow Condensed',sans-serif;letter-spacing:.06em;text-transform:uppercase}
+.franja{position:fixed;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,var(--red),#ff6b6b,var(--red));z-index:50}
+.oculto{display:none!important}
+.vh{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+:focus-visible{outline:3px solid #1f6fd6;outline-offset:2px}
+/* Ingreso */
+#ingreso{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+.caja{background:var(--card);border:1px solid var(--line);border-top:3px solid var(--red);border-radius:16px;padding:26px 22px;width:100%;max-width:400px;text-align:center}
+.logos{display:flex;align-items:center;justify-content:center;gap:16px;margin-bottom:14px}
+.logos img{height:40px;width:auto}
+.caja h1{font-family:'Barlow Condensed',sans-serif;font-size:26px;margin:4px 0 2px;letter-spacing:.04em;text-transform:uppercase}
+.sub{font-size:12px;color:var(--red);font-weight:700;letter-spacing:.2em;text-transform:uppercase}
+label.l{display:block;text-align:left;font-size:11px;color:var(--gray);font-weight:700;letter-spacing:.1em;text-transform:uppercase;margin:14px 0 5px}
+input[type=text],input[type=password],input[type=search],select,textarea{width:100%;background:var(--f);border:1px solid var(--line2);border-radius:10px;padding:12px 14px;font-size:16px;outline:none}
+textarea{resize:vertical;min-height:70px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:10px 18px;border-radius:10px;border:0;background:var(--red);color:#fff;font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:17px;letter-spacing:.08em;text-transform:uppercase}
+.btn.full{width:100%}
+.btn.sec{background:#fff;color:var(--ink);border:1px solid var(--line2)}
+.btn:disabled{opacity:.55;cursor:default}
+.guardar .btn:disabled{opacity:1;background:#d9dbe1;color:#2a2d34;white-space:nowrap}
+.aviso.pagof .btn{margin-top:8px;display:flex;width:100%}
+.err{color:var(--rech);font-weight:600;font-size:14px;margin-top:10px;min-height:20px}
+/* Principal */
+header.top{position:sticky;top:0;z-index:20;background:#fff;border-bottom:1px solid var(--line);padding:12px max(14px,env(safe-area-inset-left)) 10px}
+.topw{max-width:1100px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}
+.topw img{height:28px}
+.tit{font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:20px;letter-spacing:.05em;text-transform:uppercase;flex:1 1 auto}
+.tit small{display:block;font-family:'Barlow',sans-serif;font-weight:500;font-size:12px;letter-spacing:0;text-transform:none;color:var(--gray)}
+.topw select{width:auto;min-width:210px;padding:12px;font-size:15px;min-height:48px}
+main{max-width:1100px;margin:0 auto;padding:14px max(14px,env(safe-area-inset-left)) 120px}
+.aviso{border-radius:12px;padding:12px 14px;margin-bottom:12px;font-size:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.aviso.cola{background:var(--obsbg);color:#5b3600;border:1px solid #f0d49a}
+.aviso.prueba{background:#e9f0fb;color:#173a6b;border:1px solid #c7d7f0}
+.aviso .btn{min-height:46px;font-size:14px;padding:6px 12px}
+.cont{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:12px}
+.cont.seis{grid-template-columns:repeat(6,1fr)}
+.cont button{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 8px;text-align:left}
+.cont button[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.cont b{display:block;font-family:'Barlow Condensed',sans-serif;font-size:28px;line-height:1.05}
+.cont span{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--gray)}
+.cont .k-ok b{color:var(--ok)}.cont .k-obs b{color:var(--obs)}.cont .k-rech b{color:var(--rech)}
+.filtros{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;align-items:center}
+.filtros input{flex:1 1 240px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:10px;scrollbar-width:thin}
+.chip{flex:0 0 auto;border:1px solid var(--line2);background:#fff;border-radius:999px;padding:8px 14px;font-size:14px;font-weight:600;min-height:46px}
+.chip[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.lista{display:flex;flex-direction:column;gap:6px}
+.fila{display:flex;align-items:center;gap:12px;width:100%;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;text-align:left;min-height:58px}
+.fila:hover{border-color:var(--line2)}
+.num{flex:0 0 52px;height:40px;border-radius:9px;background:var(--ink);color:#fff;font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:21px;display:flex;align-items:center;justify-content:center}
+.nom{flex:1 1 auto;display:flex;flex-direction:column}
+.nom b{font-weight:700;font-size:16px}
+.nom span{font-size:13px;color:var(--gray)}
+.nom .cajafila{display:flex;flex-wrap:wrap;gap:2px 10px;margin-top:2px}
+.cont .k-caja b{color:var(--rech)}
+.nom .ck{font-size:12px;font-weight:700}
+.c-ok{color:var(--ok)!important}.c-pendiente{color:var(--obs)!important}.c-falta{color:var(--rech)!important}
+.aviso.pagof{background:var(--rechbg);color:#7a0010;border:1px solid #f19aa6;margin:0 0 12px}
+.est{flex:0 0 auto;border-radius:999px;padding:5px 11px;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;font-family:'Barlow Condensed',sans-serif;border:1.5px solid transparent;white-space:nowrap}
+.e-Aprobado{background:var(--okbg);color:var(--ok)}
+.e-Observado{background:var(--obsbg);color:var(--obs);border-color:#e7b85a}
+.e-Rechazado{background:var(--rechbg);color:var(--rech);border-color:#f19aa6}
+.e-sin{background:#fff;color:var(--sin);border:1.5px dashed var(--line2)}
+.e-cola{background:#fff;color:#5b3600;border:1.5px dashed #e7b85a}
+.vacio{text-align:center;color:var(--gray);padding:40px 10px;background:var(--card);border:1px dashed var(--line2);border-radius:12px}
+.pie{font-size:12px;color:var(--gray2);text-align:center;margin-top:18px}
+/* Ficha */
+#ficha{position:fixed;inset:0;z-index:40;background:rgba(10,10,20,.45);display:flex;justify-content:center;align-items:flex-start;overflow-y:auto;padding:0 10px}
+.hoja{background:var(--bg);border-radius:16px;width:100%;max-width:760px;margin:16px 0 0;overflow:clip}
+.hcab{background:#fff;border-bottom:1px solid var(--line);padding:14px 16px;display:flex;gap:12px;align-items:center;position:sticky;top:0;z-index:2}
+.hcab .num{flex-basis:60px;height:46px;font-size:24px}
+.hcab .nom b{font-size:19px}
+.cerrar{border:1px solid var(--line2);background:#fff;border-radius:10px;width:44px;height:44px;font-size:22px;line-height:1;flex:0 0 auto}
+.hcuerpo{padding:14px 16px 18px}
+.sec{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:12px}
+.sec h3{margin:0 0 4px;font-family:'Barlow Condensed',sans-serif;font-size:15px;letter-spacing:.12em;text-transform:uppercase}
+.ayuda{font-size:13px;color:var(--gray);margin:0 0 8px}
+.ant{font-size:14px}
+.ant .est{margin-right:6px}
+.punto{border-top:1px solid var(--line);padding:9px 0}
+.punto:first-of-type{border-top:0}
+.prow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.prow .pn{flex:1 1 160px;font-weight:600}
+.seg{display:inline-flex;border:1px solid var(--line2);border-radius:10px;overflow:hidden;flex:0 0 auto}
+.seg button{border:0;background:#fff;padding:8px 12px;min-height:48px;min-width:48px;font-size:14px;font-weight:700;border-left:1px solid var(--line2)}
+.seg button:first-child{border-left:0}
+.seg button[aria-pressed=true].s-ok{background:var(--ok);color:#fff}
+.seg button[aria-pressed=true].s-obs{background:var(--obs);color:#fff}
+.seg button[aria-pressed=true].s-rech{background:var(--rech);color:#fff}
+.punto textarea{margin-top:8px;min-height:54px}
+.quitar{border:0;background:transparent;color:var(--gray);font-size:13px;text-decoration:underline;min-height:46px}
+.agregar{display:flex;gap:8px;margin-top:10px}
+.agregar input{flex:1 1 auto}
+.agregar .btn{min-height:46px;font-size:15px}
+.fotos{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.foto{position:relative;width:96px;height:96px;border-radius:10px;overflow:hidden;background:var(--f);border:1px solid var(--line2)}
+.foto img{width:100%;height:100%;object-fit:cover;display:block}
+.foto button{position:absolute;top:2px;right:2px;width:44px;height:44px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-size:16px;line-height:1}
+.addfoto{width:96px;height:96px;border-radius:10px;border:1.5px dashed var(--line2);background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;font-weight:700;color:var(--gray);cursor:pointer}
+.addfoto span{font-size:26px}
+.res{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.res button{border:1.5px solid var(--line2);background:#fff;border-radius:12px;padding:12px 6px;min-height:58px;font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:18px;letter-spacing:.06em;text-transform:uppercase}
+.res button[aria-pressed=true].r-Aprobado{background:var(--ok);border-color:var(--ok);color:#fff}
+.res button[aria-pressed=true].r-Observado{background:var(--obs);border-color:var(--obs);color:#fff}
+.res button[aria-pressed=true].r-Rechazado{background:var(--rech);border-color:var(--rech);color:#fff}
+.res button:disabled{opacity:.4;cursor:not-allowed}
+.guardar{position:sticky;bottom:0;background:#fff;border-top:1px solid var(--line);padding:12px 16px calc(12px + env(safe-area-inset-bottom));display:flex;gap:10px}
+.guardar .btn{flex:1 1 auto}
+#toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;font-weight:600;z-index:60;max-width:92vw;text-align:center;box-shadow:0 6px 24px rgba(0,0,0,.25)}
+#toast.mal{background:var(--rech)}
+@media (max-width:640px){header.top{position:static}.cont,.cont.seis{grid-template-columns:repeat(3,1fr)}.topw select{min-width:0;width:100%;order:3}.topw .tit{flex:1 1 0}.res button{font-size:14px;letter-spacing:.01em;padding:12px 2px}.guardar .btn,.agregar .btn{letter-spacing:.03em}}
+@media (max-width:360px){.cont span{letter-spacing:.02em;font-size:10.5px}}
+@media (prefers-reduced-motion:no-preference){.fila,.chip,.seg button,.res button{transition:background .12s,border-color .12s}}
+</style>
+</head>
+<body>
+<div class="franja" aria-hidden="true"></div>
+
+<section id="ingreso" aria-labelledby="t-ing">
+  <form class="caja" id="fIngreso" autocomplete="off" novalidate>
+    <div class="logos"><img src="/gp3-logo.png" alt="GP3 Sports"><img src="/cav-logo.png" alt="CAV"></div>
+    <div class="sub">CAV 2027</div>
+    <h1 id="t-ing">Revisión técnica</h1>
+    <label class="l" for="iNombre">Tu nombre (comisario técnico)</label>
+    <input type="text" id="iNombre" maxlength="60" autocomplete="name" required>
+    <label class="l" for="iPin">PIN del módulo</label>
+    <input type="password" id="iPin" maxlength="30" autocapitalize="characters" required>
+    <div class="err" id="eIngreso" role="alert"></div>
+    <button class="btn full" id="bEntrar" type="submit">Entrar</button>
+  </form>
+</section>
+
+<div id="app" class="oculto">
+  <header class="top">
+    <div class="topw">
+      <img src="/gp3-logo.png" alt="GP3 Sports">
+      <div class="tit">Técnica CAV<small id="quien"></small></div>
+      <label class="vh" for="sFecha">Fecha</label>
+      <select id="sFecha"></select>
+      <button class="btn sec" id="bSalir" type="button" style="min-height:48px;font-size:14px">Salir</button>
+    </div>
+  </header>
+  <main>
+    <div class="aviso prueba oculto" id="avCerrada" role="status">Esta fecha no está abierta para revisiones: solo puedes consultar. Para revisar, elige la fecha en curso.</div>
+    <div class="aviso prueba oculto" id="avPrueba">Estás en la <b>fecha de prueba</b>: lo que guardes queda en la planilla marcado como prueba y no cuenta para la app.</div>
+    <div class="aviso cola oculto" id="avSinSenal" role="status">Sin señal: trabajas con la última lista guardada en este aparato. Las revisiones se guardan aquí y se envían solas cuando vuelva la señal.</div>
+    <div class="aviso cola oculto" id="avRet" role="status"><span id="tRet"></span><button class="btn sec" type="button" id="bReintRet">Reintentar</button><button class="btn sec" type="button" id="bDescartarRet">Descartar retenidas</button></div>
+    <div class="aviso cola oculto" id="avCola" role="status"><span id="tCola"></span><button class="btn" type="button" id="bReintentar">Enviar ahora</button></div>
+    <div class="cont" id="cont" role="group" aria-label="Filtrar por estado">
+      <button type="button" data-f="todos" aria-pressed="true"><b id="kTodos">0</b><span>Inscritos</span></button>
+      <button type="button" data-f="sin" aria-pressed="false"><b id="kSin">0</b><span>Sin revisar</span></button>
+      <button type="button" class="k-ok" data-f="Aprobado" aria-pressed="false"><b id="kOk">0</b><span>Aprobados</span></button>
+      <button type="button" class="k-obs" data-f="Observado" aria-pressed="false"><b id="kObs">0</b><span>Observados</span></button>
+      <button type="button" class="k-rech" data-f="Rechazado" aria-pressed="false"><b id="kRech">0</b><span>Rechazados</span></button>
+      <button type="button" class="k-caja oculto" data-f="caja" aria-pressed="false" id="bFCaja"><b id="kCaja">0</b><span>Falta caja</span></button>
+    </div>
+    <div class="filtros">
+      <label class="vh" for="iBuscar">Buscar por número o nombre</label>
+      <input type="search" id="iBuscar" placeholder="Buscar por número o nombre" autocomplete="off">
+      <button class="btn sec" type="button" id="bActualizar" style="min-height:46px;font-size:15px">Actualizar</button>
+    </div>
+    <div class="chips" id="chips" role="group" aria-label="Filtrar por categoría"></div>
+    <div class="vh" id="tCuenta" role="status" aria-live="polite"></div>
+    <div class="lista" id="lista"></div>
+    <div class="pie" id="pie"></div>
+  </main>
+</div>
+
+<div id="ficha" class="oculto" role="dialog" aria-modal="true" aria-labelledby="fNom">
+  <div class="hoja">
+    <div class="hcab">
+      <div class="num" id="fNum"></div>
+      <div class="nom"><b id="fNom"></b><span id="fCat"></span></div>
+      <button class="cerrar" type="button" id="bCerrar" aria-label="Cerrar sin guardar">×</button>
+    </div>
+    <div class="hcuerpo">
+      <div class="aviso pagof oculto" id="avPago" role="status"><span id="tPago"></span><button class="btn sec oculto" type="button" id="bYaPago">Ya pagó: volver a consultar</button></div>
+      <div class="sec oculto" id="sAnt"><h3>Última revisión</h3><div class="ant" id="tAnt"></div></div>
+      <div class="sec">
+        <h3>Puntos a revisar</h3>
+        <p class="ayuda">Marca solo lo que está mal. Lo que dejas en OK queda aprobado.</p>
+        <div id="puntos"></div>
+        <div class="agregar">
+          <label class="vh" for="iPunto">Agregar otro punto</label>
+          <input type="text" id="iPunto" maxlength="60" placeholder="Agregar otro punto (ej.: cadena)">
+          <button class="btn sec" type="button" id="bPunto">Agregar</button>
+        </div>
+      </div>
+      <div class="sec">
+        <h3>Fotos</h3>
+        <p class="ayuda">Hasta 6 fotos para que quede claro el problema.</p>
+        <div class="fotos" id="fotos"></div>
+        <input type="file" id="iFoto" accept="image/*" multiple class="vh" tabindex="-1">
+      </div>
+      <div class="sec">
+        <h3><label for="iObs">Observaciones</label></h3>
+        <p class="ayuda" id="aObs">Opcional. Si escribes algo, se propone Observado (puedes dejarlo Aprobado).</p>
+        <textarea id="iObs" maxlength="1000" aria-describedby="aObs"></textarea>
+      </div>
+      <div class="sec">
+        <h3>Resultado</h3>
+        <p class="ayuda" id="tRes"></p>
+        <div class="res" id="res" role="group" aria-label="Resultado">
+          <button type="button" class="r-Aprobado" data-r="Aprobado">Aprobado</button>
+          <button type="button" class="r-Observado" data-r="Observado">Observado</button>
+          <button type="button" class="r-Rechazado" data-r="Rechazado">Rechazado</button>
+        </div>
+      </div>
+    </div>
+    <div class="guardar">
+      <button class="btn sec" type="button" id="bCancelar" style="flex:0 0 auto">Cancelar</button>
+      <button class="btn" type="button" id="bGuardar">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="oculto" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+"use strict";
+var API = "https://script.google.com/macros/s/AKfycbxh0cN7SV9tZtR0bgvZH6ysGzxQgApFiKn7O4C9mN7HUV8h3hWpLbq2fqYbw5XV1Jk3/exec";
+var VERSION = "v2026.12.25-D";
+var PUNTOS_BASE = ["Casco", "Traje / buzo", "Guantes", "Botas", "Protector de espalda", "Frenos", "Discos de freno",
+  "Alambres de seguridad", "Escape y ruido", "Agua de radiador", "Suspensión", "Pérdidas de aceite o líquidos",
+  "Transponder", "Números visibles"];
+var CATS = ["SBK Pro", "SBK Experto", "SBK Promocional", "SBK Senior", "SBK Amateur", "600 SSP", "Sportbike", "GP3 Experto", "GP3 Promocional", "GP3 Amateur"];
+var ORDEN = { sin: 0, Rechazado: 1, Observado: 2, Aprobado: 3 };
+var NIVEL = { Aprobado: 0, Observado: 1, Rechazado: 2 };
+var MAX_FOTOS = 6;
+
+var $ = function (id) { return document.getElementById(id); };
+var S = { pin: "", pase: "", nombre: "", fecha: "", fechas: [], pilotos: [], filtro: "todos", cat: "", q: "", ficha: null, cola: [], enviando: false, hora: "" };
+var DEV = (function () { try { var d = localStorage.getItem("tec_dev"); if (!d) { d = "tec-" + Math.random().toString(36).slice(2, 10); localStorage.setItem("tec_dev", d); } return d; } catch (e) { return "tec-sin-almacen"; } })();
+
+function lsGet(k, def) { try { var v = localStorage.getItem(k); return v === null ? def : JSON.parse(v); } catch (e) { return def; } }
+function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+function uid() {
+  try { if (crypto.randomUUID) return crypto.randomUUID(); } catch (e) {}
+  var a = new Uint8Array(16); crypto.getRandomValues(a);
+  return Array.prototype.map.call(a, function (b) { return ("0" + b.toString(16)).slice(-2); }).join("").replace(/^(.{8})(.{4})(.{4})(.{4})/, "$1-$2-$3-$4-");
+}
+function norm(s) { return String(s || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim(); }
+function el(tag, attrs, kids) {
+  var e = document.createElement(tag);
+  if (attrs) Object.keys(attrs).forEach(function (k) {
+    if (k === "text") e.textContent = attrs[k];
+    else if (k === "class") e.className = attrs[k];
+    else if (k.slice(0, 2) === "on") e.addEventListener(k.slice(2), attrs[k]);
+    else e.setAttribute(k, attrs[k]);
+  });
+  (kids || []).forEach(function (c) { if (c) e.appendChild(typeof c === "string" ? document.createTextNode(c) : c); });
+  return e;
+}
+var tt = null;
+function toast(msg, mal) {
+  var t = $("toast"); t.textContent = msg; t.className = mal ? "mal" : ""; clearTimeout(tt);
+  tt = setTimeout(function () { t.className = "oculto"; }, mal ? 6000 : 3200);
+}
+
+function post(body, ms) {
+  var ac = typeof AbortController === "function" ? new AbortController() : null;
+  var to = setTimeout(function () { if (ac) ac.abort(); }, ms || 20000);
+  var datos = Object.assign({ type: "tecnica_cav" }, S.pase ? { pase: S.pase } : { pin: S.pin }, body);
+  return fetch(API, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(datos), signal: ac ? ac.signal : undefined, redirect: "follow" })
+    .then(function (r) { return r.json(); })
+    .finally(function () { clearTimeout(to); });
+}
+
+// ---------- ingreso ----------
+$("iNombre").value = lsGet("tec_nombre", "");
+// Sesión: el servidor entrega un pase firmado que dura 3 días (el PIN no se guarda en el aparato).
+function paseVigente(p) { var m = /^(\d{13})\./.exec(String(p || "")); return !!m && Number(m[1]) > Date.now() + 60000; }
+var SES = lsGet("tec_ses", null);
+if (SES && paseVigente(SES.pase) && SES.nombre) { S.pase = SES.pase; S.nombre = SES.nombre; }
+function guardarSesion() { lsSet("tec_ses", { pase: S.pase, nombre: S.nombre }); }
+// Fecha en curso o la próxima (igual que el servidor y la app).
+function fechaVigente(fechas) {
+  var reales = fechas.filter(function (f) { return f.fin; }), ahora = Date.now();
+  for (var i = 0; i < reales.length; i++) if (ahora < Date.parse(reales[i].fin + "T00:00:00-03:00") + 86400000) return reales[i].id;
+  return reales.length ? reales[reales.length - 1].id : (fechas[0] && fechas[0].id);
+}
+$("fIngreso").addEventListener("submit", function (ev) {
+  ev.preventDefault();
+  var nombre = $("iNombre").value.replace(/\s+/g, " ").trim(), pin = $("iPin").value.trim();
+  if (nombre.length < 2) { $("eIngreso").textContent = "Escribe tu nombre."; $("iNombre").focus(); return; }
+  if (!pin) { $("eIngreso").textContent = "Escribe el PIN."; $("iPin").focus(); return; }
+  S.pin = pin; S.nombre = nombre; entrar();
+});
+function entrar() {
+  $("bEntrar").disabled = true; $("bEntrar").textContent = "Verificando…"; $("eIngreso").textContent = "";
+  post({ accion: "entrar" }, 20000).then(function (r) {
+    if (!r || !r.ok) {
+      // Servidor ocupado o con un problema pasajero: si hay lista guardada, se entra sin señal.
+      if (r && r.reintentar && !r.pin && entrarSinSenal()) return;
+      $("eIngreso").textContent = (r && r.error) || "No se pudo entrar."; olvidarPin(); mostrarIngreso(); return;
+    }
+    lsSet("tec_nombre", S.nombre);
+    S.pase = r.pase || ""; S.pin = ""; guardarSesion();
+    S.fechas = r.fechas || []; lsSet("tec_fechas", { fechas: S.fechas, vigente: r.vigente });
+    S.fecha = r.vigente; // siempre se abre en la fecha en curso
+    S.sinSenal = false; mostrarApp(); cargar(); vaciarCola();
+  }).catch(function () {
+    if (entrarSinSenal()) return;
+    $("eIngreso").textContent = "Sin conexión con el servidor. Revisa la señal e intenta de nuevo.";
+    mostrarIngreso();
+  }).finally(function () { $("bEntrar").disabled = false; $("bEntrar").textContent = "Entrar"; });
+}
+// Sin señal: si este aparato ya entró antes y tiene la lista guardada, se trabaja con ella. El PIN
+// se comprueba al enviar; si estaba mal, las revisiones esperan en el aparato hasta entrar bien.
+function entrarSinSenal() {
+  var g = lsGet("tec_fechas", null);
+  if (!g || !g.fechas || !g.fechas.length || !S.nombre) return false;
+  S.fechas = g.fechas; S.fecha = fechaVigente(S.fechas);
+  if (!lsGet("tec_lista_" + S.fecha, null)) return false;
+  S.sinSenal = true; mostrarApp(); cargar();
+  return true;
+}
+function mostrarApp() {
+  armarFechas(); $("iPin").value = "";
+  $("ingreso").classList.add("oculto"); $("app").classList.remove("oculto");
+  $("quien").textContent = "Comisario: " + S.nombre;
+}
+function olvidarPin() { S.pin = ""; S.pase = ""; try { localStorage.removeItem("tec_ses"); } catch (e) {} }
+// Con pase guardado (de los últimos 3 días) se entra directo, con o sin señal.
+function reanudar() {
+  var g = lsGet("tec_fechas", null);
+  if (!g || !g.fechas || !g.fechas.length) { olvidarPin(); return false; }
+  S.fechas = g.fechas; S.fecha = fechaVigente(S.fechas); mostrarApp(); cargar(); vaciarCola();
+  return true;
+}
+// Revisiones guardadas sin señal con el PIN escrito (sin pase todavía): al volver la señal se
+// pide el pase antes de enviar.
+function asegurarPase() {
+  if (S.pase || !S.pin) return Promise.resolve(!!S.pase);
+  return post({ accion: "entrar" }, 20000).then(function (r) {
+    if (r && r.ok) { S.pase = r.pase; S.pin = ""; guardarSesion(); return true; }
+    if (r && r.pin) pinRechazado(r.error);
+    return false;
+  }).catch(function () { return false; });
+}
+// El servidor dijo que el PIN no sirve: se deja de enviar (para no sumar intentos fallidos) y
+// se pide entrar de nuevo. La cola sigue guardada en el aparato.
+function pinRechazado(msg) {
+  olvidarPin();
+  var base = msg || "Tu sesión venció o cambió el PIN. Entra de nuevo.";
+  $("eIngreso").textContent = S.cola.length ? base + " Las revisiones guardadas en este aparato se enviarán después." : base;
+  if (F) cerrar();
+  mostrarIngreso(); $("iPin").focus();
+}
+function mostrarIngreso() { $("app").classList.add("oculto"); $("ingreso").classList.remove("oculto"); }
+$("bSalir").addEventListener("click", function () {
+  if (S.cola.length && !confirm("Hay revisiones sin enviar en este aparato. Si sales, se enviarán la próxima vez que entres aquí. ¿Salir?")) return;
+  olvidarPin(); mostrarIngreso(); $("iPin").focus();
+});
+
+function armarFechas() {
+  var s = $("sFecha"); s.textContent = "";
+  S.fechas.forEach(function (f) {
+    s.appendChild(el("option", { value: f.id, text: f.nombre + (f.circuito ? " · " + f.circuito : "") }));
+  });
+  s.value = S.fecha;
+}
+$("sFecha").addEventListener("change", function () { S.fecha = this.value; S.abierta = true; S.pilotos = []; pintar(); cargar(); });
+
+// ---------- lista ----------
+function cargar() {
+  $("avPrueba").classList.toggle("oculto", S.fecha !== "prueba");
+  $("lista").textContent = ""; $("lista").appendChild(el("div", { class: "vacio", text: "Cargando pilotos…" }));
+  $("bActualizar").disabled = true;
+  var pedida = S.fecha;
+  return post({ accion: "lista", fecha: S.fecha }, 25000).then(function (r) {
+    if (pedida !== S.fecha) return;
+    if (!r || !r.ok) { if (r && r.pin) { pinRechazado(r.error); return; } falloLista((r && r.error) || "No se pudo cargar la lista."); return; }
+    S.pilotos = r.pilotos || []; S.hora = r.hora || ""; S.sinSenal = false; S.abierta = r.abierta !== false; S.exigirPago = !!r.exigirPago; S.exigirLic = r.exigirLicencia !== false;
+    lsSet("tec_lista_" + S.fecha, { pilotos: S.pilotos, hora: S.hora, abierta: S.abierta, exigirPago: S.exigirPago, exigirLic: S.exigirLic });
+    pintar(); reintentarCajaListas(); return true;
+  }).catch(function () {
+    if (pedida !== S.fecha) return;
+    S.sinSenal = true;
+    falloLista("Sin señal. Se muestra la última lista guardada en este aparato.");
+    return false;
+  }).finally(function () { $("bActualizar").disabled = false; });
+}
+function falloLista(msg) {
+  var g = lsGet("tec_lista_" + S.fecha, null);
+  if (g && g.pilotos) { S.pilotos = g.pilotos; S.hora = g.hora || ""; S.abierta = g.abierta !== false; S.exigirPago = !!g.exigirPago; S.exigirLic = g.exigirLic !== false; pintar(); }
+  else { $("lista").textContent = ""; $("lista").appendChild(el("div", { class: "vacio", text: msg })); }
+  toast(msg, true);
+}
+$("bActualizar").addEventListener("click", function () { cargar(); });
+$("iBuscar").addEventListener("input", function () { S.q = this.value; pintarLista(); });
+Array.prototype.forEach.call($("cont").querySelectorAll("button"), function (b) {
+  b.addEventListener("click", function () { S.filtro = b.getAttribute("data-f"); pintar(); });
+});
+
+// Caja: inscripción, seguro y licencia (la licencia se puede dejar de exigir desde el servidor).
+// Sin todo registrado, el piloto no puede hacer la técnica.
+function cajaDe(p) {
+  var falta = [], conf = [];
+  if (p.pago === "pendiente") conf.push("inscripción"); else if (p.pago !== "ok") falta.push("inscripción");
+  if (p.seguro === "pendiente") conf.push("seguro"); else if (p.seguro !== "ok") falta.push("seguro");
+  if (S.exigirLic !== false && p.licencia !== "ok") falta.push("licencia");
+  return { falta: falta, conf: conf };
+}
+function habilitado(p) { var c = cajaDe(p); return !c.falta.length && !c.conf.length; }
+function faltaCaja(p) {
+  var c = cajaDe(p), t = [];
+  if (c.falta.length) t.push("falta " + c.falta.join(", "));
+  if (c.conf.length) t.push(c.conf.join(" y ") + " por confirmar");
+  return t.join("; ");
+}
+function textoCaja(p) { return habilitado(p) ? "Caja completa" : "En caja: " + faltaCaja(p); }
+function lineaCaja(p) {
+  var c = cajaDe(p), hijos = [];
+  if (!c.falta.length && !c.conf.length) hijos.push(el("span", { class: "ck c-ok", text: "✓ Caja" }));
+  if (c.falta.length) hijos.push(el("span", { class: "ck c-falta", text: "✕ Falta: " + c.falta.join(", ") }));
+  if (c.conf.length) hijos.push(el("span", { class: "ck c-pendiente", text: "… Por confirmar: " + c.conf.join(", ") }));
+  return el("span", { class: "cajafila", "aria-hidden": "true" }, hijos);
+}
+function sinSenal() { return !!S.sinSenal || navigator.onLine === false; }
+// Se puede guardar si la fecha está abierta y la caja está completa (o no se exige). Sin señal se
+// deja guardar en el aparato: al enviar, el servidor revisa la caja y la retiene si todavía falta algo.
+function puedeGuardar(p) { return S.abierta !== false && (!S.exigirPago || habilitado(p) || sinSenal()); }
+function enCola(p) { for (var i = S.cola.length - 1; i >= 0; i--) if (S.cola[i].fecha === S.fecha && S.cola[i].piloto === p.id) return S.cola[i]; return null; }
+// Una revisión retenida (por ejemplo, por falta de caja) no cuenta como su resultado: el piloto
+// sigue con lo que tenga en la planilla hasta que la revisión se acepte.
+function estadoDe(p) { var c = enCola(p); if (c && !c.retenida) return c.resultado; return p.revision ? p.revision.resultado : "sin"; }
+function esRetCaja(x) { return !!x.retenida && /caja/.test(x.retenida); }
+
+function pintar() {
+  var k = { todos: S.pilotos.length, sin: 0, Aprobado: 0, Observado: 0, Rechazado: 0 };
+  S.pilotos.forEach(function (p) { k[estadoDe(p)]++; });
+  var kc = S.pilotos.filter(function (p) { return !habilitado(p); }).length;
+  $("kCaja").textContent = kc; $("bFCaja").classList.toggle("oculto", !S.exigirPago || (!kc && S.filtro !== "caja"));
+  $("cont").classList.toggle("seis", !$("bFCaja").classList.contains("oculto"));
+  $("kTodos").textContent = k.todos; $("kSin").textContent = k.sin; $("kOk").textContent = k.Aprobado; $("kObs").textContent = k.Observado; $("kRech").textContent = k.Rechazado;
+  Array.prototype.forEach.call($("cont").querySelectorAll("button"), function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-f") === S.filtro)); });
+  var c = $("chips"); c.textContent = "";
+  var hay = {}; S.pilotos.forEach(function (p) { hay[p.categoria] = (hay[p.categoria] || 0) + 1; });
+  c.appendChild(el("button", { type: "button", class: "chip", "aria-pressed": String(!S.cat), text: "Todas", onclick: function () { S.cat = ""; pintar(); } }));
+  CATS.filter(function (x) { return hay[x]; }).forEach(function (x) {
+    c.appendChild(el("button", { type: "button", class: "chip", "aria-pressed": String(S.cat === x), text: x + " (" + hay[x] + ")", onclick: function () { S.cat = S.cat === x ? "" : x; pintar(); } }));
+  });
+  pintarLista(); pintarCola();
+  $("pie").textContent = (S.hora ? "Lista al " + S.hora.slice(11, 16) + " · " : "") + VERSION;
+}
+function pintarLista() {
+  var q = norm(S.q), L = $("lista"); L.textContent = "";
+  var vis = S.pilotos.filter(function (p) {
+    if (S.cat && p.categoria !== S.cat) return false;
+    if (S.filtro === "caja") { if (habilitado(p)) return false; }
+    else if (S.filtro !== "todos" && estadoDe(p) !== S.filtro) return false;
+    if (q && norm(p.numero + " " + p.nombre + " " + p.apellido + " " + (p.equipo || "")).indexOf(q) < 0) return false;
+    return true;
+  }).sort(function (a, b) {
+    var d = ORDEN[estadoDe(a)] - ORDEN[estadoDe(b)]; if (d) return d;
+    if (S.exigirPago) { var h = (habilitado(a) ? 0 : 1) - (habilitado(b) ? 0 : 1); if (h) return h; }
+    var c = CATS.indexOf(a.categoria) - CATS.indexOf(b.categoria); if (c) return c;
+    return (parseInt(a.numero, 10) || 999) - (parseInt(b.numero, 10) || 999);
+  });
+  $("tCuenta").textContent = vis.length + (vis.length === 1 ? " piloto en la lista" : " pilotos en la lista");
+  if (!S.pilotos.length) { L.appendChild(el("div", { class: "vacio", text: "Todavía no hay pilotos inscritos para esta fecha." })); return; }
+  if (!vis.length) { L.appendChild(el("div", { class: "vacio", text: "Ningún piloto con este filtro." })); return; }
+  vis.forEach(function (p) {
+    var e = estadoDe(p), cola = enCola(p);
+    var txt = e === "sin" ? "Sin revisar" : e;
+    L.appendChild(el("button", { type: "button", class: "fila", "data-id": p.id, onclick: function () { abrir(p); },
+      "aria-label": "#" + p.numero + " " + p.nombre + " " + p.apellido + ", " + p.categoria + ", " + textoCaja(p) + ", técnica: " + txt + (cola && cola.retenida ? ", revisión retenida en el aparato" : cola ? ", sin enviar" : "") }, [
+      el("span", { class: "num", text: p.numero || "–" }),
+      el("span", { class: "nom" }, [el("b", { text: p.nombre + " " + p.apellido }), el("span", { text: p.categoria + (p.equipo ? " · " + p.equipo : "") }),
+        lineaCaja(p)]),
+      el("span", { class: "est " + (cola ? "e-cola" : e === "sin" ? "e-sin" : "e-" + e), text: cola && cola.retenida ? (esRetCaja(cola) ? "Retenida · falta caja" : "Retenida") : cola ? txt + " · sin enviar" + (cola.sinFotos ? " (sin fotos)" : "") : txt })
+    ]));
+  });
+}
+
+// ---------- ficha ----------
+var F = null; // { p, puntos: [{punto, estado, nota, extra}], fotos: [{b64, url}], resultado, manual }
+function revisionVista(p) {
+  var c = enCola(p);
+  if (c && c.retenida) return p.revision ? Object.assign({}, p.revision, { retenida: c.retenida }) : { retenida: c.retenida, soloRet: true };
+  if (c) return { resultado: c.resultado, hora: "", comisario: c.envio.comisario, observaciones: c.envio.observaciones, puntos: c.envio.puntos,
+    fotos: c.envio.fotos.length, revisiones: ((p.revision && p.revision.revisiones) || 0) + 1, enCola: true };
+  return p.revision;
+}
+function abrir(p) {
+  var extras = lsGet("tec_puntos_extra", []);
+  var rv = revisionVista(p);
+  var previos = (rv && rv.puntos) || [];
+  var nombres = PUNTOS_BASE.concat(extras.filter(function (x) { return PUNTOS_BASE.map(norm).indexOf(norm(x)) < 0; }));
+  previos.forEach(function (x) { if (nombres.map(norm).indexOf(norm(x.punto)) < 0) nombres.push(x.punto); });
+  F = { p: p, puntos: nombres.map(function (n) { return { punto: n, estado: "ok", nota: "", extra: PUNTOS_BASE.indexOf(n) < 0 }; }), fotos: [], resultado: "Aprobado", manual: false };
+  $("fNum").textContent = p.numero || "–"; $("fNom").textContent = p.nombre + " " + p.apellido;
+  $("fCat").textContent = p.categoria + (p.equipo ? " · " + p.equipo : "");
+  var sinPago = !habilitado(p);
+  $("avPago").classList.toggle("oculto", !sinPago);
+  $("tPago").textContent = !sinPago ? "" : "En caja: " + faltaCaja(p) + ". " +
+    (!S.exigirPago ? "(Fecha de práctica: igual se puede guardar.)"
+      : sinSenal() ? "Sin señal: puedes guardar en este aparato; al enviarla se revisa la caja y, si todavía falta algo, la revisión queda retenida."
+      : "Hasta que esté todo registrado no se puede guardar.");
+  $("bYaPago").classList.toggle("oculto", !(sinPago && S.exigirPago));
+  var r = rv, a = $("tAnt"); a.textContent = "";
+  if (r && r.soloRet) {
+    $("sAnt").classList.remove("oculto");
+    a.appendChild(el("span", { class: "est e-cola", text: "Retenida" }));
+    a.appendChild(document.createTextNode(" Hay una revisión guardada en este aparato que todavía no se aceptó (" + r.retenida.replace(/^falta registrar en caja: /, "falta en caja: ") + "). No cuenta como revisión."));
+  } else if (r) {
+    $("sAnt").classList.remove("oculto");
+    a.appendChild(el("span", { class: "est e-" + r.resultado, text: r.resultado }));
+    a.appendChild(document.createTextNode(" " + (r.enCola ? "guardada en este aparato, sin enviar todavía" : (r.hora || "").slice(0, 16)) + (r.comisario ? " · " + r.comisario : "") + (r.revisiones > 1 ? " · " + r.revisiones + " revisiones" : "") + (r.fotos ? " · " + r.fotos + " foto(s)" : "")));
+    (r.puntos || []).forEach(function (x) { a.appendChild(el("div", { text: (x.estado === "rech" ? "✖ " : "⚠ ") + x.punto + (x.nota ? ": " + x.nota : "") })); });
+    if (r.observaciones) a.appendChild(el("div", { text: "Obs.: " + r.observaciones }));
+    if (r.retenida) a.appendChild(el("div", { text: "Además hay una revisión retenida en este aparato (" + r.retenida.replace(/^falta registrar en caja: /, "falta en caja: ") + "); no cuenta." }));
+    if (r.resultado !== "Aprobado") a.appendChild(el("p", { class: "ayuda", style: "margin:8px 0 0", text: "Esta es una nueva revisión: marca lo que siga mal. Lo que ya se corrigió, déjalo en OK." }));
+  } else $("sAnt").classList.add("oculto");
+  $("iObs").value = ""; $("iPunto").value = "";
+  var bo = leerBorrador(S.fecha, p.id);
+  if (bo) {
+    bo.puntos.forEach(function (x) {
+      var y = F.puntos.filter(function (z) { return norm(z.punto) === norm(x.punto); })[0];
+      if (y) { y.estado = x.estado; y.nota = x.nota; } else F.puntos.push({ punto: x.punto, estado: x.estado, nota: x.nota, extra: true });
+    });
+    $("iObs").value = bo.obs || ""; F.resultado = bo.resultado || F.resultado; F.manual = !!bo.manual; F.tocada = true;
+    toast("Se recuperó la revisión que no alcanzaste a guardar" + (bo.fotos ? " (las fotos hay que sacarlas de nuevo)." : "."));
+  }
+  pintarPuntos(); pintarFotos(); calcular();
+  var bloq = S.abierta === false ? "Fecha no abierta" : !puedeGuardar(p) ? "Falta caja" : "";
+  $("bGuardar").disabled = !!bloq; $("bGuardar").textContent = bloq || "Guardar";
+  $("ficha").classList.remove("oculto"); document.body.style.overflow = "hidden";
+  $("ficha").scrollTop = 0; $("bCerrar").focus();
+}
+function cerrar() { var id = F && F.p.id; $("ficha").classList.add("oculto"); document.body.style.overflow = ""; F = null; return id; }
+function enfocarFila(id) { var b = document.querySelector('.fila[data-id="' + String(id).replace(/[^0-9a-f]/g, "") + '"]'); if (b) b.focus(); }
+function hayCambios() { return !!F && (F.tocada || F.puntos.some(function (x) { return x.estado !== "ok"; }) || F.fotos.length > 0 || !!$("iObs").value.trim()); }
+function intentarCerrar() {
+  if (hayCambios() && !confirm("¿Cerrar sin guardar esta revisión?")) return;
+  if (F) borrarBorrador(S.fecha, F.p.id);
+  enfocarFila(cerrar());
+}
+// Borrador: lo que se lleva marcado se guarda en el aparato (sin fotos). Si el teléfono cierra la
+// página (por ejemplo al abrir la cámara) o se recarga, se recupera al abrir otra vez al piloto.
+function claveBorrador(fecha, id) { return "tec_borrador_" + fecha + "_" + id; }
+function guardarBorrador() {
+  if (!F) return;
+  try { localStorage.setItem(claveBorrador(S.fecha, F.p.id), JSON.stringify({ puntos: F.puntos.filter(function (x) { return x.estado !== "ok" || x.extra; }).map(function (x) { return { punto: x.punto, estado: x.estado, nota: x.nota }; }),
+    obs: $("iObs").value, resultado: F.resultado, manual: F.manual, fotos: F.fotos.length })); } catch (e) {}
+}
+function leerBorrador(fecha, id) { try { var b = JSON.parse(localStorage.getItem(claveBorrador(fecha, id)) || "null"); return b && Array.isArray(b.puntos) && (b.puntos.some(function (x) { return x.estado !== "ok"; }) || b.obs || b.fotos || b.manual) ? b : null; } catch (e) { return null; } }
+function borrarBorrador(fecha, id) { try { localStorage.removeItem(claveBorrador(fecha, id)); } catch (e) {} }
+$("iObs").addEventListener("input", function () { if (F) { F.tocada = true; calcular(); guardarBorrador(); } });
+var TACTIL = (function () { try { return matchMedia("(pointer:coarse)").matches; } catch (e) { return false; } })();
+$("bCerrar").addEventListener("click", intentarCerrar);
+$("bCancelar").addEventListener("click", intentarCerrar);
+document.addEventListener("keydown", function (e) { if (e.key === "Escape" && F) intentarCerrar(); });
+
+function pintarPuntos() {
+  var c = $("puntos"); c.textContent = "";
+  F.puntos.forEach(function (x, i) {
+    var seg = el("div", { class: "seg", role: "group", "aria-label": x.punto });
+    [["ok", "OK"], ["obs", "Observado"], ["rech", "Rechazado"]].forEach(function (o) {
+      seg.appendChild(el("button", { type: "button", class: "s-" + o[0], "aria-pressed": String(x.estado === o[0]), text: o[1],
+        onclick: function () { x.estado = o[0]; F.tocada = true; pintarPuntos(); calcular(); guardarBorrador(); if (o[0] !== "ok" && !TACTIL) { var t = document.getElementById("nota" + i); if (t) t.focus(); } } }));
+    });
+    var fila = el("div", { class: "prow" }, [el("span", { class: "pn", text: x.punto }), seg]);
+    var cont = el("div", { class: "punto" }, [fila]);
+    if (x.estado !== "ok") {
+      var ta = el("textarea", { id: "nota" + i, maxlength: "300", placeholder: "¿Qué está mal? (opcional)", "aria-label": "Nota de " + x.punto });
+      ta.value = x.nota; ta.addEventListener("input", function () { x.nota = ta.value; guardarBorrador(); });
+      cont.appendChild(ta);
+    }
+    if (x.extra) cont.appendChild(el("button", { type: "button", class: "quitar", text: "Quitar este punto de la lista", onclick: function () {
+      F.puntos.splice(i, 1); lsSet("tec_puntos_extra", lsGet("tec_puntos_extra", []).filter(function (y) { return norm(y) !== norm(x.punto); }));
+      pintarPuntos(); calcular(); guardarBorrador(); } }));
+    c.appendChild(cont);
+  });
+}
+function agregarPunto() {
+  var v = $("iPunto").value.replace(/\s+/g, " ").trim();
+  if (!v) { $("iPunto").focus(); return; }
+  if (F.puntos.some(function (x) { return norm(x.punto) === norm(v); })) { toast("Ese punto ya está en la lista."); return; }
+  F.puntos.push({ punto: v.slice(0, 60), estado: "ok", nota: "", extra: true });
+  var ex = lsGet("tec_puntos_extra", []); if (ex.map(norm).indexOf(norm(v)) < 0 && ex.length < 30) { ex.push(v.slice(0, 60)); lsSet("tec_puntos_extra", ex); }
+  $("iPunto").value = ""; F.tocada = true; pintarPuntos(); calcular(); guardarBorrador();
+}
+$("bPunto").addEventListener("click", agregarPunto);
+$("iPunto").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); agregarPunto(); } });
+
+// Igual que el servidor: los puntos marcados fijan el mínimo (un rechazo manda). Una observación
+// escrita o una foto sugieren Observado, pero se puede dejar Aprobado a mano.
+function auto() { return F.puntos.some(function (x) { return x.estado === "rech"; }) ? "Rechazado" : F.puntos.some(function (x) { return x.estado === "obs"; }) ? "Observado" : "Aprobado"; }
+function sugerido() { var a = auto(); return a === "Aprobado" && ($("iObs").value.trim() || F.fotos.length) ? "Observado" : a; }
+function calcular() {
+  var a = auto();
+  if (!F.manual || NIVEL[F.resultado] < NIVEL[a]) { F.resultado = sugerido(); F.manual = false; }
+  Array.prototype.forEach.call($("res").querySelectorAll("button"), function (b) {
+    var r = b.getAttribute("data-r");
+    b.setAttribute("aria-pressed", String(r === F.resultado));
+    b.disabled = NIVEL[r] < NIVEL[a];
+  });
+  $("tRes").textContent = a !== "Aprobado" ? "Según los puntos marcados: " + a + ". No puede quedar más suave que eso."
+    : sugerido() === "Observado" ? "Con observación o foto se propone Observado. Si todo está bien, elige Aprobado."
+    : "Sin puntos marcados: queda Aprobado. Puedes cambiarlo si hace falta.";
+}
+Array.prototype.forEach.call($("res").querySelectorAll("button"), function (b) {
+  b.addEventListener("click", function () { if (b.disabled) return; F.resultado = b.getAttribute("data-r"); F.manual = F.resultado !== sugerido(); F.tocada = true; calcular(); guardarBorrador(); });
+});
+
+// ---------- fotos ----------
+function pintarFotos() {
+  var c = $("fotos"); c.textContent = "";
+  F.fotos.forEach(function (f, i) {
+    c.appendChild(el("div", { class: "foto" }, [el("img", { src: f.url, alt: "Foto " + (i + 1) }),
+      el("button", { type: "button", "aria-label": "Quitar foto " + (i + 1), text: "×", onclick: function () { F.fotos.splice(i, 1); pintarFotos(); calcular(); guardarBorrador(); } })]));
+  });
+  if (F.fotos.length < MAX_FOTOS) c.appendChild(el("label", { class: "addfoto", for: "iFoto", tabindex: "0", role: "button",
+    onkeydown: function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("iFoto").click(); } } }, [el("span", { text: "📷", "aria-hidden": "true" }), "Agregar foto"]));
+}
+$("iFoto").addEventListener("change", function () {
+  var files = Array.prototype.slice.call(this.files || [], 0, MAX_FOTOS - F.fotos.length); this.value = "";
+  if (!files.length) return;
+  var ficha = F;
+  toast("Preparando " + (files.length > 1 ? files.length + " fotos…" : "la foto…"));
+  files.reduce(function (pr, f) {
+    return pr.then(function () { return comprimir(f).then(function (b64) { if (F === ficha && F.fotos.length < MAX_FOTOS) { F.fotos.push({ b64: b64, url: "data:image/jpeg;base64," + b64 }); F.tocada = true; pintarFotos(); calcular(); guardarBorrador(); } })
+      .catch(function () { toast(/heic|heif/i.test((f.type || "") + " " + (f.name || "")) ? "Formato no compatible (HEIC): saca la foto con la cámara o usa una foto JPG." : "No se pudo leer una de las fotos.", true); }); });
+  }, Promise.resolve());
+});
+// Achica la foto en el aparato (máximo 1280 px, JPEG) para que suba rápido con poca señal.
+function comprimir(file) {
+  return new Promise(function (ok, mal) {
+    if (!/^image\//.test(file.type || "image/")) { mal(new Error("tipo")); return; }
+    var url = URL.createObjectURL(file), img = new Image();
+    img.onload = function () {
+      try {
+        var lado = 1280, w = img.naturalWidth, h = img.naturalHeight, k = Math.min(1, lado / Math.max(w, h));
+        var cv = document.createElement("canvas"); cv.width = Math.max(1, Math.round(w * k)); cv.height = Math.max(1, Math.round(h * k));
+        var cx = cv.getContext("2d"); cx.fillStyle = "#fff"; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(img, 0, 0, cv.width, cv.height);
+        var q = 0.7, b64 = cv.toDataURL("image/jpeg", q).split(",")[1];
+        while (b64.length > 1500000 && q > 0.35) { q -= 0.12; b64 = cv.toDataURL("image/jpeg", q).split(",")[1]; }
+        URL.revokeObjectURL(url); ok(b64);
+      } catch (e) { URL.revokeObjectURL(url); mal(e); }
+    };
+    img.onerror = function () { URL.revokeObjectURL(url); mal(new Error("img")); };
+    img.src = url;
+  });
+}
+
+// ---------- guardar (con cola si no hay señal) ----------
+$("bGuardar").addEventListener("click", function () {
+  if (!F || !puedeGuardar(F.p)) return;
+  var p = F.p;
+  var envio = { accion: "guardar", fecha: S.fecha, piloto: p.id, uid: uid(), comisario: S.nombre, dispositivo: DEV + " " + VERSION,
+    creado: Date.now(), resultado: F.resultado, observaciones: $("iObs").value.trim().slice(0, 1000),
+    puntos: F.puntos.filter(function (x) { return x.estado !== "ok"; }).map(function (x) { return { punto: x.punto, estado: x.estado, nota: (x.nota || "").trim().slice(0, 300) }; }),
+    fotos: F.fotos.map(function (f) { return { b64: f.b64 }; }) };
+  var item = { uid: envio.uid, fecha: S.fecha, piloto: p.id, numero: p.numero, nombre: p.nombre + " " + p.apellido, resultado: envio.resultado, envio: envio, creado: envio.creado };
+  var b = $("bGuardar"); b.disabled = true; b.textContent = "Guardando…";
+  borrarBorrador(S.fecha, p.id);
+  var fila = p.id;
+  var listo = function (msg, mal) { toast(msg, mal); cerrar(); enfocarFila(fila); };
+  if (!S.pase && !S.pin) { meterEnCola(item); listo("La revisión quedó guardada en este aparato. Entra de nuevo con el PIN para enviarla.", true); b.disabled = false; b.textContent = "Guardar"; return; }
+  enviar(item).then(function (r) {
+    if (r === "ok") listo("#" + p.numero + " " + p.nombre + " " + p.apellido + ": " + envio.resultado);
+    else if (r === "ok-fotos") { cerrar(); enfocarFila(fila); }
+    else if (r === "pin") { /* ya se mostró el ingreso; la revisión quedó en el aparato */ }
+    else if (r === "cola") listo("Sin señal: la revisión quedó guardada en este aparato y se enviará sola.", true);
+    else if (r === "retenida") { cerrar(); enfocarFila(fila); }
+  }).finally(function () { b.disabled = S.abierta === false; b.textContent = "Guardar"; });
+});
+// El piloto pagó después de cargar la lista: se vuelve a consultar y se reabre su ficha
+// (lo que ya estaba marcado queda en el borrador).
+$("bYaPago").addEventListener("click", function () {
+  if (!F) return;
+  var id = F.p.id, b = $("bYaPago"), fotos = F.fotos.slice();
+  guardarBorrador();
+  b.disabled = true; b.textContent = "Consultando…";
+  cargar().then(function (ok) {
+    b.disabled = false; b.textContent = "Ya pagó: volver a consultar";
+    var p = S.pilotos.filter(function (x) { return x.id === id; })[0];
+    if (!ok || !p) { if (ok && !p) toast("Ese piloto ya no está en la lista.", true); return; }
+    cerrar(); abrir(p);
+    if (F && F.p.id === id && fotos.length) { F.fotos = fotos.concat(F.fotos).slice(0, MAX_FOTOS); pintarFotos(); calcular(); }
+    if (!habilitado(p)) toast("Todavía no figura todo en caja: " + faltaCaja(p) + ".", true);
+  });
+});
+function aplicarRevision(item, r) {
+  S.pilotos.forEach(function (p) {
+    if (p.id === item.piloto && S.fecha === item.fecha) {
+      var prev = p.revision || { revisiones: 0 };
+      p.revision = { resultado: r.resultado || item.resultado, hora: r.hora || "", comisario: item.envio.comisario, observaciones: item.envio.observaciones,
+        puntos: item.envio.puntos, fotos: r.fotos || 0, revisiones: (prev.revisiones || 0) + (r.repetida ? 0 : 1) };
+    }
+  });
+}
+// Devuelve "ok", "cola" o "error". Solo se descarta una revisión si el servidor lo dice
+// expresamente (descartar: el piloto ya no está, datos inválidos). Cualquier otra falla deja
+// la revisión en el aparato para reintentar.
+function enviar(item) {
+  return post(item.envio, 90000).then(function (r) {
+    if (r && r.ok) { aplicarRevision(item, r); quitarDeCola(item.uid); pintar(); if (r.fotosMalas) { toast("Revisión guardada, pero " + r.fotosMalas + " foto(s) no se pudieron guardar.", true); return "ok-fotos"; } return "ok"; }
+    if (r && r.pin) { meterEnCola(item); pinRechazado(r.error); return "pin"; }
+    if (r && r.retener) { item.retenida = r.error || "no se pudo asignar al piloto"; meterEnCola(item); actualizarRetenida(item); toast("La revisión de #" + item.numero + " " + item.nombre + " quedó retenida en el aparato: " + item.retenida + ".", true); return "retenida"; }
+    if (r && r.descartar) { quitarDeCola(item.uid); toast("No se guardó la revisión de #" + item.numero + " " + item.nombre + ": " + (r.error || "datos no válidos") + ". Hazla de nuevo.", true); pintar(); return "error"; }
+    meterEnCola(item); return "cola";
+  }).catch(function () { meterEnCola(item); return "cola"; });
+}
+// Varias pestañas del mismo aparato comparten la cola: antes de escribir se junta con lo que
+// otra pestaña haya guardado (por identificador), sin revivir lo ya enviado aquí.
+// Identificadores ya enviados o descartados (los últimos 300), compartidos entre pestañas.
+var ENVIADAS = {};
+function cargarEnviadas() { (lsGet("tec_enviadas", []) || []).forEach(function (u) { ENVIADAS[u] = 1; }); }
+function marcarEnviada(u) { ENVIADAS[u] = 1; var l = lsGet("tec_enviadas", []); if (!Array.isArray(l)) l = []; if (l.indexOf(u) < 0) { l.push(u); if (l.length > 300) l = l.slice(-300); lsSet("tec_enviadas", l); } }
+function juntarCola() {
+  cargarEnviadas();
+  S.cola = S.cola.filter(function (x) { return !ENVIADAS[x.uid]; });
+  var disco = lsGet("tec_cola", []); if (!Array.isArray(disco)) disco = [];
+  var hay = {}; S.cola.forEach(function (x) { hay[x.uid] = 1; });
+  disco.forEach(function (x) { if (x && x.uid && !hay[x.uid] && !ENVIADAS[x.uid]) { S.cola.push(x); hay[x.uid] = 1; } });
+}
+// Otra pestaña cambió la cola: lo guardado en el aparato manda (sin lo ya enviado).
+window.addEventListener("storage", function (e) {
+  if (e.key !== "tec_cola" && e.key !== "tec_enviadas") return;
+  cargarEnviadas();
+  var disco = lsGet("tec_cola", []); if (!Array.isArray(disco)) disco = [];
+  S.cola = disco.filter(function (x) { return x && x.uid && !ENVIADAS[x.uid]; }); pintar();
+});
+function guardarCola() {
+  juntarCola();
+  if (lsSet("tec_cola", S.cola)) return true;
+  // Sin espacio (fotos pesadas): se guarda sin fotos en el aparato y se avisa. Si se recarga la
+  // página antes de enviar, la revisión llega sin fotos y la planilla lo dice.
+  var liviana = S.cola.map(function (x) { var y = JSON.parse(JSON.stringify(x)); if (y.envio.fotos.length) { y.envio.fotos = []; y.envio.fotos_perdidas = true; y.sinFotos = true; } return y; });
+  lsSet("tec_cola", liviana); S.sinEspacio = true;
+  toast("Sin espacio para guardar las fotos en este aparato: no cierres esta página hasta que se envíen.", true);
+  return false;
+}
+function meterEnCola(item) { if (!S.cola.some(function (x) { return x.uid === item.uid; })) S.cola.push(item); guardarCola(); pintar(); }
+function actualizarRetenida(item) { S.cola.forEach(function (x) { if (x.uid === item.uid) x.retenida = item.retenida; }); guardarCola(); pintar(); }
+function porEnviar() { return S.cola.filter(function (x) { return !x.retenida; }); }
+// Al llegar la lista: las retenidas por falta de caja cuyo piloto ya figura con la caja completa
+// se vuelven a enviar solas.
+// Una retenida por caja que se reenvía queda anotada en la columna Dispositivo de la planilla:
+// la hora «Hecha (aparato)» es la de la inspección, que puede ser anterior al registro en caja.
+function marcarRetCaja(x) { if (esRetCaja(x) && x.envio && !/retenida por caja/.test(x.envio.dispositivo || "")) x.envio.dispositivo = String(x.envio.dispositivo || "").slice(0, 50) + " · retenida por caja"; }
+function reintentarCajaListas() {
+  var hubo = false;
+  S.cola.forEach(function (x) {
+    if (!esRetCaja(x) || x.fecha !== S.fecha) return;
+    var p = S.pilotos.filter(function (y) { return y.id === x.piloto; })[0];
+    if (p && habilitado(p)) { marcarRetCaja(x); delete x.retenida; hubo = true; }
+  });
+  if (hubo) { guardarCola(); pintar(); if (S.pase || S.pin) vaciarCola(); }
+}
+function quitarDeCola(u) { marcarEnviada(u); S.cola = S.cola.filter(function (x) { return x.uid !== u; }); if (guardarCola()) S.sinEspacio = false; }
+function pintarCola() {
+  var n = porEnviar().length, ret = S.cola.length - n;
+  $("avCola").classList.toggle("oculto", !n);
+  if (n) $("tCola").textContent = (n === 1 ? "1 revisión guardada en este aparato, sin enviar todavía." : n + " revisiones guardadas en este aparato, sin enviar todavía.") + (S.pase || S.pin ? "" : " Entra con el PIN para enviarlas.");
+  $("avRet").classList.toggle("oculto", !ret);
+  if (ret) $("tRet").textContent = (ret === 1 ? "1 revisión retenida" : ret + " revisiones retenidas") + ": " + S.cola.filter(function (x) { return x.retenida; }).map(function (x) { return "#" + x.numero + " " + x.nombre + " (" + x.retenida + ")"; }).join("; ") + ". " +
+    (S.cola.every(function (x) { return !x.retenida || esRetCaja(x); }) ? "Cuando esté registrado en caja, toca Reintentar (al actualizar la lista se reintenta solo)."
+      : S.cola.some(esRetCaja) ? "Si falta caja, toca Reintentar cuando esté registrado; si no, revisa la inscripción del piloto y hazla de nuevo."
+      : "Revisa la inscripción del piloto y hazla de nuevo.");
+  $("avSinSenal").classList.toggle("oculto", !S.sinSenal);
+  $("avCerrada").classList.toggle("oculto", S.abierta !== false);
+}
+function vaciarCola() {
+  if (S.enviando || !porEnviar().length || (!S.pase && !S.pin)) return Promise.resolve({ descartadas: 0 });
+  S.enviando = true;
+  var descartadas = 0;
+  return asegurarPase().then(function (hay) {
+    if (!hay) return;
+    return porEnviar().reduce(function (pr, item) {
+      return pr.then(function (seguir) {
+        if (!seguir || !S.pase) return false;
+        return enviar(item).then(function (r) { if (r === "error") descartadas++; return r !== "cola" && r !== "pin"; });
+      });
+    }, Promise.resolve(true));
+  }).then(function () { return { descartadas: descartadas }; })
+    .finally(function () { S.enviando = false; pintar(); });
+}
+$("bReintentar").addEventListener("click", function () {
+  if (!S.pase && !S.pin) { pinRechazadoSuave(); return; }
+  vaciarCola().then(function (r) {
+    if (!porEnviar().length && !r.descartadas) toast("Listo: todo enviado.");
+    else if (porEnviar().length) toast("Todavía sin señal o el servidor no responde. Se seguirá intentando solo.", true);
+  });
+});
+$("bDescartarRet").addEventListener("click", function () {
+  if (!confirm("¿Descartar las revisiones retenidas? Habrá que hacerlas de nuevo.")) return;
+  S.cola.filter(function (x) { return x.retenida; }).forEach(function (x) { marcarEnviada(x.uid); });
+  S.cola = porEnviar(); guardarCola(); pintar();
+});
+$("bReintRet").addEventListener("click", function () {
+  S.cola.forEach(function (x) { marcarRetCaja(x); delete x.retenida; }); guardarCola(); pintar();
+  if (!S.pase && !S.pin) { pinRechazadoSuave(); return; }
+  vaciarCola();
+});
+function pinRechazadoSuave() { $("eIngreso").textContent = "Entra con el PIN para enviar las revisiones guardadas."; mostrarIngreso(); $("iPin").focus(); }
+setInterval(function () { if (navigator.onLine !== false) vaciarCola(); }, 30000);
+window.addEventListener("online", function () { vaciarCola(); });
+window.addEventListener("beforeunload", function (e) { if ((S.sinEspacio && S.cola.length) || hayCambios()) { e.preventDefault(); e.returnValue = ""; } });
+
+S.cola = lsGet("tec_cola", []);
+if (!Array.isArray(S.cola)) S.cola = [];
+if (S.pase) reanudar();
+if ("serviceWorker" in navigator) { try { navigator.serviceWorker.register("/tecnica-cav-sw.js", { scope: "/tecnica-cav" }).catch(function () {}); } catch (e) {} }
+})();
+</script>
+</body>
+</html>
