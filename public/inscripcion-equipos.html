@@ -61,6 +61,47 @@ input:focus,select:focus,textarea:focus{border-color:var(--red);box-shadow:0 0 0
 pre.payload{white-space:pre-wrap;word-break:break-word;font-size:12px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px;max-height:320px;overflow:auto;text-align:left;margin-top:12px;}
 @media (max-width:360px){.row2{grid-template-columns:1fr;}.titulo{font-size:30px;}}
 </style>
+<style>
+.aviso.info{background:#EEF4FF;color:#1D3F8C;}
+.cats{display:flex;flex-direction:column;gap:8px;}
+.cat{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 8px 8px 14px;border:1.5px solid var(--line);border-radius:12px;background:var(--panel2);}
+.cat span{font-size:15px;font-weight:600;}
+.cnt{display:flex;align-items:center;gap:6px;}
+.cnt button{width:44px;height:44px;border-radius:10px;border:1.5px solid var(--line);background:#fff;font-size:22px;font-weight:700;cursor:pointer;font-family:inherit;color:var(--black);}
+.cnt input{width:56px;text-align:center;padding:10px 4px;}
+.total{font-size:15px;font-weight:700;text-align:right;}
+.sub{margin:4px 0 0 32px;display:flex;flex-direction:column;gap:8px;}
+.oculto{display:none !important;}
+.reglas{font-size:14px;line-height:1.55;padding-left:18px;}
+.reglas li{margin:3px 0;}
+.codigo{font-family:'Staatliches',sans-serif;font-size:46px;letter-spacing:6px;margin:10px 0 4px;}
+.cajacod{border:2px dashed var(--red);border-radius:16px;padding:18px;margin:16px 0;}
+.btn2{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:999px;border:1.5px solid var(--black);background:#fff;font-weight:700;font-size:15px;cursor:pointer;font-family:inherit;color:var(--black);margin:6px 4px 0;}
+.faq details{border:1.5px solid var(--line);border-radius:12px;background:var(--panel2);}
+.faq summary{cursor:pointer;padding:13px 14px;font-weight:700;font-size:15px;min-height:44px;list-style-position:inside;}
+.faq details p{padding:0 14px 13px;font-size:14px;line-height:1.55;color:#33333d;}
+.chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:14px;}
+.chip{font-size:12.5px;font-weight:700;padding:7px 12px;border-radius:999px;background:var(--panel2);border:1.5px solid var(--line);}
+.chip.rojo{background:#FDE8EB;border-color:#F7C3CB;color:#B00017;}
+.chip.verde{background:#E7F7F0;border-color:#BDE8D6;color:#076B48;}
+.pasos{display:grid;grid-template-columns:1fr;gap:10px;margin-top:16px;}
+.paso{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:#fff;box-shadow:0 6px 20px rgba(10,10,15,.04);}
+.paso .n{flex-shrink:0;width:32px;height:32px;border-radius:50%;background:var(--black);color:#fff;font-family:'Staatliches',sans-serif;font-size:18px;display:flex;align-items:center;justify-content:center;}
+.paso b{display:block;font-size:15px;}
+.paso span{font-size:13px;color:var(--gray);line-height:1.45;}
+.verfaq{display:block;text-align:center;margin-top:12px;font-size:14px;font-weight:700;color:var(--red);}
+.boxopt{border:1.5px solid var(--line);border-radius:14px;background:var(--panel2);}
+.boxopt>label.opt{border:none;background:none;}
+.boxopt.sel{border-color:var(--red);box-shadow:0 0 0 4px rgba(232,0,29,.06);background:#fff;}
+.precio{margin-left:auto;font-family:'Staatliches',sans-serif;font-size:20px;letter-spacing:.5px;white-space:nowrap;}
+.precio small{display:block;font-family:'Red Hat Display',sans-serif;font-size:10.5px;font-weight:600;color:var(--gray);letter-spacing:0;text-align:right;}
+.opt .txt{display:flex;flex-direction:column;}
+.opt .txt small{font-size:12.5px;color:var(--gray);font-weight:500;margin-top:2px;}
+.resumen{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;font-size:14px;}
+.resumen dt{color:var(--gray);font-weight:600;}
+.resumen dd{font-weight:700;word-break:break-word;}
+.textopilotos{text-align:left;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px;font-size:14px;line-height:1.5;margin-top:10px;white-space:pre-wrap;}
+</style>
 </head>
 <body>
 <div class="topbar"></div>
@@ -70,298 +111,363 @@ pre.payload{white-space:pre-wrap;word-break:break-word;font-size:12px;background
     <div class="badges"><div class="badge"><img src="cav-logo.png" alt="CAV" onerror="this.parentElement.style.display='none';"></div></div>
     <div class="subt">CAV — Campeonato Argentino de Velocidad · Temporada 2027</div>
     <h1 class="titulo">Inscripción de Equipos</h1>
-    <p class="plazo" id="plazo">Plazo: hasta el 10 de enero de 2027.</p>
+    <p class="plazo" id="plazo">Solo para jefes de equipo</p>
   </div>
 
-  <div id="avisoPrueba" class="aviso prueba" style="display:none">COPIA DE PRUEBA · Este formulario no envía nada: al final muestra los datos que mandaría.</div>
+  <div id="avisoPrueba" class="aviso prueba" style="display:none">COPIA DE PRUEBA · Este formulario no envía nada: al final muestra un código de ejemplo y los datos que mandaría.</div>
   <div id="cerrado" class="aviso ambar" style="display:none;margin-top:14px">La inscripción de equipos cerró el 10 de enero de 2027. Para consultas, escríbenos por WhatsApp.</div>
+
+  <div id="avisoInfo">
+    <div class="chips">
+      <span class="chip rojo">Plazo: 10 de enero de 2027</span>
+      <span class="chip">Mínimo 2 pilotos</span>
+      <span class="chip verde">Tener equipo no es obligatorio</span>
+    </div>
+    <div class="pasos">
+      <div class="paso"><div class="n">1</div><div><b>Inscribe tu equipo</b><span>Tus datos, cuántos pilotos tendrás en cada categoría y qué box vas a usar. Toma unos minutos.</span></div></div>
+      <div class="paso"><div class="n">2</div><div><b>Recibe tu código de equipo</b><span>Por ejemplo, EQ-4F7K. Aparece en la pantalla y te llega por correo.</span></div></div>
+      <div class="paso"><div class="n">3</div><div><b>Tus pilotos escriben el código</b><span>La preinscripción de pilotos abre el 11 de enero de 2027. El piloto sin código corre igual, sin equipo, en un box comunitario.</span></div></div>
+    </div>
+    <a class="verfaq" href="#faq">¿Dudas? Mira las preguntas frecuentes ↓</a>
+  </div>
+
+
 
   <form id="form" novalidate>
     <div class="hp" aria-hidden="true"><label>Web <input id="hp_web" tabindex="-1" autocomplete="off"></label></div>
 
     <section class="card" aria-labelledby="h-equipo">
-      <div class="card-h"><span class="bar"></span><h2 id="h-equipo">Equipo</h2></div>
+      <div class="card-h"><span class="bar"></span><h2 id="h-equipo">1 · Equipo</h2></div>
       <div class="card-b">
         <div>
           <label class="lbl" for="equipo">Nombre del equipo <span class="req">*</span></label>
           <input id="equipo" maxlength="60" autocomplete="organization">
-          <p class="ayuda" style="margin-top:6px">Escríbelo igual que lo pondrán tus pilotos en su preinscripción: así se asocian al equipo.</p>
           <div class="err" id="e_equipo">Escribe el nombre del equipo.</div>
         </div>
         <div>
           <label class="lbl" for="logo">Logo del equipo</label>
-          <div class="archivo">
-            <input id="logo" type="file" accept="application/pdf,image/png,image/jpeg" style="padding:10px">
-          </div>
-          <div id="logoEstado" class="archivo" style="display:none;margin-top:8px"><span class="nombre" id="logoNombre"></span><button type="button" class="quitar" id="logoQuitar">Quitar logo</button></div>
-          <p class="ayuda" style="margin-top:6px">PDF, PNG o JPG, hasta 5 MB. De preferencia en PDF o PNG con buena resolución. Si no lo tienes ahora, puedes enviarlo después por WhatsApp.</p>
+          <input id="logo" type="file" accept="application/pdf,image/png,image/jpeg" style="padding:10px">
+          <div id="logoEstado" class="archivo" style="display:none;margin-top:8px"><span class="nombre" id="logoNombre"></span><button type="button" class="quitar" id="logoQuitar" aria-label="Quitar el logo">Quitar</button></div>
+          <p class="ayuda" style="margin-top:6px">El logo es obligatorio para el equipo. Si no lo tienes ahora, puedes enviar el formulario igual y mandarlo después: queda pendiente. PDF, PNG o JPG, hasta 6 MB.</p>
           <div class="err" id="e_logo"></div>
-        </div>
-        <div class="row2">
-          <div><label class="lbl" for="instagram">Instagram</label><input id="instagram" maxlength="40" placeholder="@equipo" autocomplete="off"></div>
-          <div><label class="lbl" for="sponsors">Sponsors</label><input id="sponsors" maxlength="200" placeholder="Separados por coma" autocomplete="off"></div>
         </div>
       </div>
     </section>
 
     <section class="card" aria-labelledby="h-jefe">
-      <div class="card-h"><span class="bar"></span><h2 id="h-jefe">Jefe de equipo</h2></div>
+      <div class="card-h"><span class="bar"></span><h2 id="h-jefe">2 · Jefe de equipo</h2></div>
       <div class="card-b">
         <div class="row2">
           <div><label class="lbl" for="nombre">Nombre <span class="req">*</span></label><input id="nombre" maxlength="40" autocomplete="given-name"><div class="err" id="e_nombre">Escribe tu nombre.</div></div>
           <div><label class="lbl" for="apellido">Apellido <span class="req">*</span></label><input id="apellido" maxlength="40" autocomplete="family-name"><div class="err" id="e_apellido">Escribe tu apellido.</div></div>
         </div>
-        <div class="row2">
-          <div><label class="lbl" for="documento">DNI o pasaporte <span class="req">*</span></label><input id="documento" maxlength="20" inputmode="text" autocomplete="off"><div class="err" id="e_documento">Escribe tu DNI o pasaporte.</div></div>
-          <div><label class="lbl" for="pais">País <span class="req">*</span></label>
-            <select id="pais"><option value="">Elige</option><option>Argentina</option><option>Chile</option><option>Uruguay</option><option>Paraguay</option><option>Brasil</option><option>Bolivia</option><option>Perú</option><option>Otro</option></select>
-            <div class="err" id="e_pais">Elige tu país.</div></div>
-        </div>
         <div><label class="lbl" for="telefono">Teléfono (WhatsApp) <span class="req">*</span></label><input id="telefono" type="tel" maxlength="25" placeholder="+54 9 11 1234 5678" autocomplete="tel"><div class="err" id="e_telefono">Escribe un teléfono con código de país.</div></div>
-        <div><label class="lbl" for="email">Correo <span class="req">*</span></label><input id="email" type="email" maxlength="80" autocomplete="email"><p class="ayuda" style="margin-top:6px">Con este correo entrarás a la app GP3 Pista como jefe de equipo.</p><div class="err" id="e_email">Escribe un correo válido.</div></div>
+        <div><label class="lbl" for="email">Correo <span class="req">*</span></label><input id="email" type="email" maxlength="80" autocomplete="email"><p class="ayuda" style="margin-top:6px">Aquí te llega el código del equipo. Con este mismo correo puedes corregir los datos más adelante. Se usa un correo por equipo.</p><div class="err" id="e_email">Escribe un correo válido.</div></div>
         <div><label class="lbl" for="email2">Repite el correo <span class="req">*</span></label><input id="email2" type="email" maxlength="80" autocomplete="off"><div class="err" id="e_email2">Los dos correos no coinciden.</div></div>
       </div>
     </section>
 
     <section class="card" aria-labelledby="h-pilotos">
-      <div class="card-h"><span class="bar"></span><h2 id="h-pilotos">Pilotos del equipo</h2></div>
+      <div class="card-h"><span class="bar"></span><h2 id="h-pilotos">3 · Pilotos del equipo</h2></div>
       <div class="card-b">
-        <p class="ayuda">Un piloto que corre dos categorías se agrega dos veces, una por categoría.</p>
-        <div id="pilotos" class="opts"></div>
-        <button type="button" class="agregar" id="addPiloto">+ Agregar piloto</button>
+        <p class="ayuda">¿Cuántos pilotos tendrá el equipo en cada categoría? No hace falta poner nombres. Mínimo 2 pilotos en total.</p>
+        <div class="cats" id="cats"></div>
+        <div class="total" id="total">Total: 0 pilotos</div>
         <div class="err" id="e_pilotos"></div>
       </div>
     </section>
 
-    <section class="card" aria-labelledby="h-camp">
-      <div class="card-h"><span class="bar"></span><h2 id="h-camp">Campeonato de equipos</h2></div>
-      <div class="card-b">
-        <label class="opt"><input type="checkbox" id="campeonato"> El equipo participa en el campeonato de equipos</label>
-        <p class="ayuda">Se necesitan al menos 2 pilotos distintos; un piloto que corre dos categorías cuenta como uno. Los puntos del equipo salen del ranking de pilotos, según el reglamento del campeonato de equipos.</p>
-        <div class="err" id="e_campeonato"></div>
-      </div>
-    </section>
-    <section class="card" aria-labelledby="h-staff">
-      <div class="card-h"><span class="bar"></span><h2 id="h-staff">Staff del equipo</h2></div>
-      <div class="card-b">
-        <p class="ayuda">Mecánicos y ayudantes que estarán en el box. Se usa para las credenciales. Hasta 15 personas.</p>
-        <div id="staff" class="opts"></div>
-        <button type="button" class="agregar" id="addStaff">+ Agregar persona</button>
-        <div class="err" id="e_staff"></div>
-      </div>
-    </section>
-
     <section class="card" aria-labelledby="h-box">
-      <div class="card-h"><span class="bar"></span><h2 id="h-box">Box</h2></div>
+      <div class="card-h"><span class="bar"></span><h2 id="h-box">4 · Box</h2></div>
       <div class="card-b">
+        <p class="ayuda">Para inscribirse como equipo hay que tener estructura en el box. <b>Estructura mínima: paneles, alfombra y cierre.</b> No es obligatorio contratar la de GP3: puede ser propia. Cada equipo usa un solo box. ¿Cuál vas a usar?</p>
         <div class="opts" role="radiogroup" aria-labelledby="h-box">
-          <label class="opt"><input type="radio" name="box" value="Box propio"> Box propio para el equipo</label>
-          <label class="opt"><input type="radio" name="box" value="Box compartido"> Box compartido con otro equipo</label>
-          <label class="opt"><input type="radio" name="box" value="No necesita"> No necesita box</label>
+          <div class="boxopt" id="optProd"><label class="opt"><input type="radio" name="box" value="produccion"> <span class="txt">Box armado por la producción (GP3)<small>Estructura de aluminio y tela, alfombra y cierre. Llegan y está listo.</small></span></label>
+          <div class="sub oculto" id="subProd">
+            <label class="opt"><input type="radio" name="box_motos" value="hasta4"> <span class="txt">Hasta 4 motos<small>4 m de fondo</small></span><span class="precio">USD 3.500<small>por equipo · temporada</small></span></label>
+            <label class="opt"><input type="radio" name="box_motos" value="cinco_mas"> <span class="txt">5 motos o más<small>6 m de fondo</small></span><span class="precio">USD 5.500<small>por equipo · temporada</small></span></label>
+            <p class="ayuda">El pago se coordina por correo con inscripcion@gp3sports.lat.</p>
+            <div class="aviso ambar oculto" id="avisoMotos">Indicaste 5 o más pilotos. El box se elige por la cantidad de motos que van a estar en él: si van a ser 5 motos o más, elige «5 motos o más».</div>
+          </div></div>
+          <div class="boxopt" id="optPropio"><label class="opt"><input type="radio" name="box" value="propio"> <span class="txt">Box propio<small>La estructura del equipo. Hay que subir una foto.</small></span></label>
+          <div class="sub oculto" id="subPropio">
+            <div>
+              <label class="lbl" for="foto">Foto de la estructura <span class="req">*</span></label>
+              <input id="foto" type="file" accept="image/*" style="padding:10px">
+              <p class="ayuda" style="margin-top:6px">Si ya la habías enviado y solo estás corrigiendo otros datos, súbela de nuevo.</p>
+              <div id="fotoEstado" class="archivo" style="display:none;margin-top:8px"><span class="nombre" id="fotoNombre"></span><button type="button" class="quitar" id="fotoQuitar" aria-label="Quitar la foto del box">Quitar</button></div>
+              <div class="err" id="e_foto"></div>
+            </div>
+            <div><label class="lbl" for="box_desc">Descripción (opcional)</label><textarea id="box_desc" maxlength="300" placeholder="Ej.: estructura de aluminio 4 × 4 m, alfombra gris, pantalla de 50&quot;"></textarea></div>
+            <p class="ayuda">Mínimo: paneles, alfombra y cierre. Medidas máximas: hasta 4 motos, 4 m de fondo; 5 motos o más, 6 m de fondo.</p>
+          </div></div>
         </div>
-        <div class="err" id="e_box">Elige una opción de box.</div>
-        <div><label class="lbl" for="box_obs">Observaciones del box</label><textarea id="box_obs" maxlength="300" placeholder="Ej.: compartimos con otro equipo, necesitamos luz"></textarea></div>
+        <div class="err" id="e_box">Elige qué box va a usar el equipo.</div>
       </div>
     </section>
 
-
-    <section class="card" aria-label="Confirmación">
+    <section class="card" aria-labelledby="h-cond">
+      <div class="card-h"><span class="bar"></span><h2 id="h-cond">5 · Condiciones</h2></div>
       <div class="card-b">
-        <label class="opt"><input type="checkbox" id="acepta"> Los datos son correctos y autorizo a GP3 Sports a usar el nombre y el logo del equipo en las publicaciones del campeonato.</label>
-        <div class="err" id="e_acepta">Debes confirmar para enviar.</div>
+        <ul class="reglas">
+          <li>Mínimo 2 pilotos en total.</li>
+          <li>Logo institucional del equipo (puede quedar pendiente al inscribirse).</li>
+          <li>Estructura en el box, propia o de la producción. Mínimo: paneles, alfombra y cierre.</li>
+          <li>Letrero exterior del equipo, igual para todos.</li>
+          <li>No se permiten carpas dentro de los boxes.</li>
+          <li>Un solo box por equipo: no se pueden ocupar boxes hacia los lados.</li>
+          <li>Todos los equipos inscritos participan en el Campeonato de Equipos.</li>
+        </ul>
+        <label class="opt"><input type="checkbox" id="acepta"> Acepto estas condiciones y autorizo a GP3 Sports a usar el nombre y el logo del equipo en las publicaciones del campeonato.</label>
+        <div class="err" id="e_acepta">Debes aceptar para enviar.</div>
       </div>
+    </section>
+
+    <section class="card" aria-labelledby="h-res">
+      <div class="card-h"><span class="bar"></span><h2 id="h-res">Resumen</h2></div>
+      <div class="card-b"><dl class="resumen" id="resumen" aria-live="polite"></dl></div>
     </section>
 
     <div id="msg" class="aviso mal" style="display:none;margin-top:16px" role="alert"></div>
-    <button type="submit" class="btn" id="enviar">Enviar inscripción del equipo</button>
-    <p class="ayuda" style="text-align:center;margin-top:14px">Si ya inscribiste el equipo y quieres corregir algo, envíalo de nuevo con el mismo DNI o pasaporte y el mismo correo del jefe de equipo: se actualiza. Para cambiar el correo, escríbenos por WhatsApp.</p>
+    <button type="submit" class="btn" id="enviar">Inscribir equipo y recibir el código</button>
+    <p class="ayuda" style="text-align:center;margin-top:14px">¿Ya inscribiste el equipo y quieres corregir algo? Envía el formulario de nuevo con el mismo correo: se actualiza y el código no cambia.</p>
+    <p class="ayuda" style="text-align:center;margin-top:8px">Dudas: Antonio D'Angelo · <a href="https://wa.me/56984758576" target="_blank" rel="noopener">+56 9 8475 8576</a></p>
   </form>
 
   <div id="fin" class="fin" style="display:none" aria-live="polite"></div>
+  <section class="card" id="faq" aria-labelledby="h-faq" style="margin-top:28px">
+    <div class="card-h"><span class="bar"></span><h2 id="h-faq">Preguntas frecuentes</h2></div>
+    <div class="card-b faq">
+      <details><summary>¿Estoy obligado a inscribir un equipo?</summary><p>No. Tener equipo no es obligatorio. El piloto que corre sin equipo se preinscribe igual y va a un box comunitario.</p></details>
+      <details><summary>¿Tengo que contratar el box de GP3?</summary><p>No. Puedes traer tu propia estructura. Lo que sí: para inscribirte como equipo necesitas una estructura en el box, la tuya o la que arma la producción.</p></details>
+      <details><summary>¿Cuál es la estructura mínima?</summary><p>Paneles, alfombra y cierre. Un solo box por equipo: hasta 4 motos, 4 m de fondo; 5 motos o más, 6 m de fondo. No se permiten carpas dentro del box ni ocupar boxes hacia los lados.</p></details>
+      <details><summary>¿Cuánto cuesta el box de la producción?</summary><p>Hasta 4 motos: USD 3.500. 5 motos o más: USD 5.500. Es el precio por equipo y por toda la temporada, no por moto ni por fecha. Un equipo de 5 motos paga lo mismo que uno de 6. El pago se coordina por correo con inscripcion@gp3sports.lat.</p></details>
+      <details><summary>¿Cuántos pilotos necesito?</summary><p>Mínimo 2 en total, de cualquier categoría. Máximo 30.</p></details>
+      <details><summary>¿Cuento motos o pilotos?</summary><p>En el formulario cuentas pilotos por categoría. El tamaño del box se elige por la cantidad de motos que van a estar en él: hasta 4 motos o 5 motos o más.</p></details>
+      <details><summary>Un piloto corre dos categorías. ¿Lo cuento dos veces?</summary><p>Cuéntalo en cada categoría que corra. El mínimo de 2 pilotos son 2 personas distintas.</p></details>
+      <details><summary>¿Tengo que poner los nombres de los pilotos?</summary><p>No. Solo cuántos tendrás en cada categoría. Cada piloto se suma solo, escribiendo el código del equipo.</p></details>
+      <details><summary>¿Y si después tengo más o menos pilotos?</summary><p>Envía este formulario de nuevo con el mismo correo y corrige la cantidad. El código no cambia.</p></details>
+      <details><summary>No tengo el logo ahora. ¿Puedo mandarlo después?</summary><p>Sí. El logo es obligatorio, pero puede quedar pendiente. Mándalo cuando lo tengas: envía el formulario de nuevo con el mismo correo, o por WhatsApp.</p></details>
+      <details><summary>¿Cuándo se inscriben mis pilotos?</summary><p>La preinscripción de pilotos abre el 11 de enero de 2027. Ahí cada piloto escribe el código de tu equipo en «Código de equipo».</p></details>
+      <details><summary>¿Qué voy a ver como jefe de equipo?</summary><p>Una vez que GP3 apruebe tu equipo, entras a la app GP3 Pista con el correo de esta inscripción y ves solo a tus pilotos: si cada uno ya pagó la inscripción, tiene seguro y pasó la revisión técnica; qué neumáticos compró cada piloto (en la preinscripción o en la caja de pista) y cuáles ya retiró; los avisos de la dirección de carrera para tu equipo y los llamados a pista de tus categorías; y los tiempos en vivo de MyLaps, con tus pilotos marcados.</p></details>
+      <details><summary>Mi piloto ya se preinscribió. ¿Cómo lo sumo?</summary><p>Pásale el código. Tu piloto entra a <a href="unirse-equipo.html">panel.gp3sports.lat/unirse-equipo.html</a>, escribe su documento, el correo de su preinscripción y el código, y queda en tu equipo.</p></details>
+      <details><summary>¿Un piloto puede estar en dos equipos?</summary><p>No. Cada piloto queda en un solo equipo. Si escribe otro código, se cambia a ese equipo.</p></details>
+      <details><summary>¿Puedo inscribir dos equipos?</summary><p>Sí, con un correo distinto para cada equipo.</p></details>
+      <details><summary>¿Puedo cambiar el nombre del equipo?</summary><p>Sí, escríbenos por WhatsApp. El código se mantiene.</p></details>
+      <details><summary>¿Cómo funciona el Campeonato de Equipos?</summary><p>Todos los equipos inscritos participan. Suman puntos en las cuatro categorías principales (GP3 Cup, Superbike, Sportbike y A600). En cada una cuenta solo la subcategoría más alta y, dentro de ella, el mejor piloto del equipo. Ejemplo: si tienes pilotos en GP3 Amateur y GP3 Experto, en GP3 Cup suma solo tu mejor piloto de GP3 Experto. El equipo con más puntos al final de la temporada recibe un premio en dinero; el monto se anunciará pronto.</p></details>
+      <details><summary>¿Hasta cuándo puedo inscribir el equipo?</summary><p>Hasta el 10 de enero de 2027.</p></details>
+    </div>
+  </section>
 </div>
-
 <script>
 (function(){
 "use strict";
-// En true no envía nada y muestra los datos (copia de prueba). Publicado: false.
-var MODO_PRUEBA = false;
+// Copia de prueba: con ?prueba=1 no envía nada y muestra un código de ejemplo.
+var MODO_PRUEBA = /[?&]prueba=1(&|$)/.test(location.search);
 var SHEETS_URL = "https://script.google.com/macros/s/AKfycbxh0cN7SV9tZtR0bgvZH6ysGzxQgApFiKn7O4C9mN7HUV8h3hWpLbq2fqYbw5XV1Jk3/exec";
-// Cierre: 10 de enero de 2027 a las 23:59 (hora de Argentina, UTC-3).
-var CIERRE = Date.UTC(2027, 0, 11, 3, 0, 0);
-var CATEGORIAS = ["SBK Pro","SBK Experto","SBK Promocional","SBK Senior","SBK Amateur","600 SSP","Sportbike","GP3 Experto","GP3 Promocional","GP3 Amateur"];
-var FUNCIONES = ["Mecánico","Ayudante","Otro"];
-var MAX_PILOTOS = 20, MAX_STAFF = 15, MAX_LOGO = 5 * 1024 * 1024;
+var PREINSCRIPCION = "https://panel.gp3sports.lat/inscripcion.html";
+var UNIRSE = "https://panel.gp3sports.lat/unirse-equipo.html";
+var CIERRE = Date.UTC(2027, 0, 11, 3, 0, 0); // 10-ene-2027 23:59 hora de Argentina
+var CATS = [["gp3","GP3 Cup"],["sbk","Superbike"],["sportbike","Sportbike"],["a600","A600"],["otra","Otra categoría"]];
+var MIN_PILOTOS = 2, MAX_PILOTOS = 30, MAX_ARCH = 6 * 1024 * 1024;
 var $ = function(id){ return document.getElementById(id); };
-var logo = null; // {nombre, tipo, b64}
-var leyendoLogo = false, lecturaLogo = 0;
-function mostrarLogo(){ var e = $("logoEstado"); if (logo) { $("logoNombre").textContent = "✓ " + logo.nombre + " (" + Math.max(1, Math.round(logo.b64.length * 3 / 4 / 1024)) + " KB)"; e.style.display = "flex"; } else e.style.display = "none"; }
+var logo = null, foto = null, leyendo = 0, lecturaLogo = 0, lecturaFoto = 0;
 
 function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
 function val(id){ return ($(id).value || "").trim(); }
-function norm(s){ return String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim(); }
 function err(id, texto){ var e = $("e_" + id); if (!e) return; if (texto) { e.textContent = texto; e.classList.add("show"); } else e.classList.remove("show"); }
+function kb(b64){ return Math.max(1, Math.round(b64.length * 3 / 4 / 1024)); }
 
 if (MODO_PRUEBA) $("avisoPrueba").style.display = "block";
-if (Date.now() >= CIERRE) { $("cerrado").style.display = "block"; $("form").style.display = "none"; }
+if (Date.now() >= CIERRE) { $("cerrado").style.display = "block"; $("form").style.display = "none"; $("avisoInfo").style.display = "none"; }
 
-// ---------- listas de pilotos y staff ----------
-function opcionesCat(){ return '<option value="">Elige</option>' + CATEGORIAS.map(function(c){ return "<option>" + esc(c) + "</option>"; }).join(""); }
-function opcionesFun(){ return FUNCIONES.map(function(c){ return "<option>" + esc(c) + "</option>"; }).join(""); }
-// Renumera el título, las etiquetas para lector de pantalla y el botón Quitar de cada fila.
-function renumerar(cont, rotulo){
-  Array.prototype.forEach.call(cont.children, function(el, i){
-    var n = rotulo + " " + (i + 1);
-    el.querySelector(".item-h b").textContent = n;
-    el.querySelector(".quitar").setAttribute("aria-label", "Quitar " + n.toLowerCase());
-    Array.prototype.forEach.call(el.querySelectorAll("[data-campo]"), function(c){ c.setAttribute("aria-label", n + ": " + c.getAttribute("data-campo")); });
-  });
-}
-function quitarFila(cont, d, rotulo, idError, idAgregar){
-  var prev = d.previousElementSibling, next = d.nextElementSibling; d.remove(); renumerar(cont, rotulo); err(idError, "");
-  var foco = prev ? prev.querySelector("input") : next ? next.querySelector("input") : $(idAgregar); if (foco) foco.focus();
-}
-function filaPiloto(){
-  var cont = $("pilotos"); if (cont.children.length >= MAX_PILOTOS) { err("pilotos", "Hasta " + MAX_PILOTOS + " pilotos."); return; }
-  var d = document.createElement("div"); d.className = "item";
-  d.innerHTML = '<div class="item-h"><b></b><button type="button" class="quitar">Quitar</button></div>' +
-    '<div><label class="lbl">Nombre y apellido <span class="req">*</span></label><input class="p_nombre" data-campo="nombre y apellido" maxlength="60" autocomplete="off"></div>' +
-    '<div class="row2"><div><label class="lbl">Número <span class="req">*</span></label><input class="p_numero" data-campo="número" maxlength="3" inputmode="numeric" autocomplete="off"></div>' +
-    '<div><label class="lbl">Categoría <span class="req">*</span></label><select class="p_cat" data-campo="categoría">' + opcionesCat() + '</select></div></div>';
-  d.querySelector(".quitar").addEventListener("click", function(){ quitarFila(cont, d, "Piloto", "pilotos", "addPiloto"); });
-  cont.appendChild(d); renumerar(cont, "Piloto");
-  return d;
-}
-function filaStaff(){
-  var cont = $("staff"); if (cont.children.length >= MAX_STAFF) { err("staff", "Hasta " + MAX_STAFF + " personas."); return; }
-  var d = document.createElement("div"); d.className = "item";
-  d.innerHTML = '<div class="item-h"><b></b><button type="button" class="quitar">Quitar</button></div>' +
-    '<div><label class="lbl">Nombre y apellido <span class="req">*</span></label><input class="s_nombre" data-campo="nombre y apellido" maxlength="60" autocomplete="off"></div>' +
-    '<div class="row2"><div><label class="lbl">DNI o pasaporte <span class="req">*</span></label><input class="s_doc" data-campo="DNI o pasaporte" maxlength="20" autocomplete="off"></div>' +
-    '<div><label class="lbl">Función</label><select class="s_fun" data-campo="función">' + opcionesFun() + '</select></div></div>';
-  d.querySelector(".quitar").addEventListener("click", function(){ quitarFila(cont, d, "Persona", "staff", "addStaff"); });
-  cont.appendChild(d); renumerar(cont, "Persona");
-  return d;
-}
-// Al corregir un campo, se borra el error de su sección.
-$("form").addEventListener("input", function(ev){ var c = ev.target.closest(".card, .card-b"); if (c) Array.prototype.forEach.call(c.querySelectorAll(".err.show"), function(e){ e.classList.remove("show"); }); });
-$("form").addEventListener("change", function(ev){ if (ev.target.id === "logo") return; var c = ev.target.closest(".card, .card-b"); if (c) Array.prototype.forEach.call(c.querySelectorAll(".err.show"), function(e){ e.classList.remove("show"); }); });
-$("addPiloto").addEventListener("click", function(){ var d = filaPiloto(); if (d) d.querySelector(".p_nombre").focus(); });
-$("addStaff").addEventListener("click", function(){ var d = filaStaff(); if (d) d.querySelector(".s_nombre").focus(); });
-filaPiloto(); filaPiloto();
-
-function pilotos(){ return Array.prototype.map.call($("pilotos").children, function(d){ return { nombre: d.querySelector(".p_nombre").value.trim(), numero: d.querySelector(".p_numero").value.trim(), categoria: d.querySelector(".p_cat").value }; }); }
-function staff(){ return Array.prototype.map.call($("staff").children, function(d){ return { nombre: d.querySelector(".s_nombre").value.trim(), documento: d.querySelector(".s_doc").value.trim(), funcion: d.querySelector(".s_fun").value }; }); }
-
-// ---------- logo ----------
-function leerLogo(f){
-  return new Promise(function(res, rej){
-    var r = new FileReader();
-    r.onload = function(){ var s = String(r.result); res(s.slice(s.indexOf(",") + 1)); };
-    r.onerror = function(){ rej(new Error("lectura")); };
-    r.readAsDataURL(f);
-  });
-}
-$("logoQuitar").addEventListener("click", function(){ lecturaLogo++; leyendoLogo = false; logo = null; $("logo").value = ""; mostrarLogo(); $("logo").focus(); });
-$("logo").addEventListener("change", function(){
-  lecturaLogo++; leyendoLogo = false; logo = null; mostrarLogo(); err("logo", "");
-  var f = this.files && this.files[0]; if (!f) return;
-  var tipo = f.type, ext = (f.name.split(".").pop() || "").toLowerCase();
-  var okTipo = tipo === "application/pdf" || tipo === "image/png" || tipo === "image/jpeg" || ["pdf","png","jpg","jpeg"].indexOf(ext) > -1;
-  if (!okTipo) { err("logo", "El logo debe ser PDF, PNG o JPG."); this.value = ""; return; }
-  if (f.size > MAX_LOGO) { err("logo", "El archivo pesa más de 5 MB. Envía uno más liviano o mándalo después por WhatsApp."); this.value = ""; return; }
-  if (f.size === 0) { err("logo", "El archivo está vacío."); this.value = ""; return; }
-  var input = this; leyendoLogo = true; var mio = ++lecturaLogo;
-  // Solo cuenta la lectura del último archivo elegido.
-  leerLogo(f).then(function(b64){ if (mio !== lecturaLogo) return; logo = { nombre: f.name.slice(0, 80), tipo: tipo || ("application/" + ext), b64: b64 }; leyendoLogo = false; mostrarLogo(); })
-    .catch(function(){ if (mio !== lecturaLogo) return; leyendoLogo = false; err("logo", "No se pudo leer el archivo. Prueba con otro."); input.value = ""; });
+// ---------- pilotos por categoría ----------
+CATS.forEach(function(c){
+  var d = document.createElement("div"); d.className = "cat";
+  d.innerHTML = '<span id="lb_' + c[0] + '">' + esc(c[1]) + '</span><div class="cnt">' +
+    '<button type="button" data-k="' + c[0] + '" data-d="-1" aria-label="Uno menos en ' + esc(c[1]) + '">−</button>' +
+    '<input id="n_' + c[0] + '" inputmode="numeric" maxlength="2" value="" placeholder="0" aria-label="Cantidad de pilotos en ' + esc(c[1]) + '">' +
+    '<button type="button" data-k="' + c[0] + '" data-d="1" aria-label="Uno más en ' + esc(c[1]) + '">+</button></div>';
+  $("cats").appendChild(d);
 });
+function cant(k){ var n = parseInt($("n_" + k).value, 10); return isNaN(n) || n < 0 ? 0 : n; }
+function total(){ return CATS.reduce(function(s, c){ return s + cant(c[0]); }, 0); }
+function pintarTotal(){ var t = total(); $("total").textContent = "Total: " + t + (t === 1 ? " piloto" : " pilotos"); avisoMotos(); }
+// Aviso suave: el box se elige por motos, no por pilotos; si hay 5 o más pilotos y eligió «hasta 4 motos», se le recuerda.
+function avisoMotos(){ var a = $("avisoMotos"); if (!a) return; a.classList.toggle("oculto", !(total() >= 5 && boxSel() === "produccion" && motosSel() === "hasta4")); }
+$("cats").addEventListener("click", function(ev){
+  var b = ev.target.closest("button[data-k]"); if (!b) return;
+  var k = b.getAttribute("data-k"), n = cant(k) + Number(b.getAttribute("data-d"));
+  n = Math.max(0, Math.min(MAX_PILOTOS, n)); $("n_" + k).value = n ? String(n) : ""; pintarTotal(); err("pilotos", "");
+});
+$("cats").addEventListener("focusin", function(ev){ if (ev.target.tagName === "INPUT") ev.target.select(); });
+$("cats").addEventListener("click", function(ev){ if (ev.target.tagName === "INPUT") ev.target.select(); });
+$("cats").addEventListener("input", function(ev){ if (ev.target.tagName === "INPUT") { ev.target.value = ev.target.value.replace(/\D/g, "").slice(0, 2); pintarTotal(); err("pilotos", ""); } });
+
+// ---------- box ----------
+function boxSel(){ return (document.querySelector('input[name="box"]:checked') || {}).value || ""; }
+function motosSel(){ return (document.querySelector('input[name="box_motos"]:checked') || {}).value || ""; }
+function pintarBox(){ var b = boxSel(); $("subProd").classList.toggle("oculto", b !== "produccion"); $("subPropio").classList.toggle("oculto", b !== "propio");
+  $("optProd").classList.toggle("sel", b === "produccion"); $("optPropio").classList.toggle("sel", b === "propio"); avisoMotos(); }
+// Resumen en vivo antes de enviar.
+function pintarResumen(){
+  var b = boxSel(), m = motosSel(), filas = [];
+  var cats = CATS.filter(function(c){ return cant(c[0]) > 0; }).map(function(c){ return c[1] + ": " + cant(c[0]); }).join(" · ");
+  filas.push(["Equipo", val("equipo") || "—"]);
+  filas.push(["Jefe", (val("nombre") + " " + val("apellido")).trim() || "—"]);
+  filas.push(["Pilotos", total() ? total() + (cats ? " (" + cats + ")" : "") : "—"]);
+  filas.push(["Box", b === "produccion" ? "De la producción · " + (m === "hasta4" ? "hasta 4 motos · USD 3.500" : m === "cinco_mas" ? "5 motos o más · USD 5.500" : "elige el tamaño") : b === "propio" ? "Propio" + (foto ? " · foto lista" : " · falta la foto") : "—"]);
+  filas.push(["Logo", logo ? "Listo" : "Pendiente (puedes mandarlo después)"]);
+  $("resumen").innerHTML = filas.map(function(f){ return "<dt>" + esc(f[0]) + "</dt><dd>" + esc(f[1]) + "</dd>"; }).join("");
+}
+$("form").addEventListener("input", pintarResumen);
+$("form").addEventListener("change", function(){ setTimeout(pintarResumen, 0); });
+$("form").addEventListener("click", function(ev){ if (ev.target.closest && ev.target.closest("button")) setTimeout(pintarResumen, 0); });
+Array.prototype.forEach.call(document.querySelectorAll('input[name="box"]'), function(r){ r.addEventListener("change", function(){ pintarBox(); err("box", ""); }); });
+Array.prototype.forEach.call(document.querySelectorAll('input[name="box_motos"]'), function(r){ r.addEventListener("change", function(){ err("box", ""); avisoMotos(); }); });
+
+// ---------- archivos ----------
+function leerB64(f){
+  return new Promise(function(res, rej){ var r = new FileReader(); r.onload = function(){ var s = String(r.result); res(s.slice(s.indexOf(",") + 1)); }; r.onerror = function(){ rej(new Error("lectura")); }; r.readAsDataURL(f); });
+}
+// La foto del box se achica en el teléfono (máximo 1600 px, JPG) para que suba rápido.
+function achicarFoto(f){
+  return new Promise(function(res, rej){
+    var url = URL.createObjectURL(f), img = new Image();
+    img.onload = function(){
+      try {
+        var m = 1600, w = img.naturalWidth, h = img.naturalHeight, k = Math.min(1, m / Math.max(w, h));
+        var cv = document.createElement("canvas"); cv.width = Math.round(w * k); cv.height = Math.round(h * k);
+        cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+        var s = cv.toDataURL("image/jpeg", 0.85); URL.revokeObjectURL(url);
+        res(s.slice(s.indexOf(",") + 1));
+      } catch (e) { URL.revokeObjectURL(url); rej(e); }
+    };
+    img.onerror = function(){ URL.revokeObjectURL(url); rej(new Error("imagen")); };
+    img.src = url;
+  });
+}
+function mostrar(tipo){ setTimeout(function(){ if (typeof pintarResumen === "function") pintarResumen(); }, 0);
+  var a = tipo === "logo" ? logo : foto;
+  $(tipo + "Estado").style.display = a ? "flex" : "none";
+  if (a) $(tipo + "Nombre").textContent = "✓ " + a.nombre + " (" + kb(a.b64) + " KB)";
+}
+$("logoQuitar").addEventListener("click", function(){ lecturaLogo++; logo = null; $("logo").value = ""; mostrar("logo"); $("logo").focus(); });
+$("fotoQuitar").addEventListener("click", function(){ lecturaFoto++; foto = null; $("foto").value = ""; mostrar("foto"); $("foto").focus(); });
+$("logo").addEventListener("change", function(){
+  var mio = ++lecturaLogo; logo = null; mostrar("logo"); err("logo", "");
+  var f = this.files && this.files[0], input = this; if (!f) return;
+  var ext = (f.name.split(".").pop() || "").toLowerCase();
+  if (["application/pdf","image/png","image/jpeg"].indexOf(f.type) < 0 && ["pdf","png","jpg","jpeg"].indexOf(ext) < 0) { err("logo", "El logo debe ser PDF, PNG o JPG."); input.value = ""; return; }
+  if (f.size > MAX_ARCH) { err("logo", "El archivo pesa más de 6 MB. Envía uno más liviano o mándalo después."); input.value = ""; return; }
+  if (!f.size) { err("logo", "El archivo está vacío."); input.value = ""; return; }
+  leyendo++;
+  leerB64(f).then(function(b64){ if (mio === lecturaLogo) { logo = { nombre: f.name.slice(0, 80), b64: b64 }; mostrar("logo"); } })
+    .catch(function(){ if (mio === lecturaLogo) { err("logo", "No se pudo leer el archivo. Prueba con otro."); input.value = ""; } })
+    .then(function(){ leyendo--; });
+});
+$("foto").addEventListener("change", function(){
+  var mio = ++lecturaFoto; foto = null; mostrar("foto"); err("foto", "");
+  var f = this.files && this.files[0], input = this; if (!f) return;
+  if (f.size > 25 * 1024 * 1024) { err("foto", "La foto pesa demasiado. Prueba con otra."); input.value = ""; return; }
+  leyendo++;
+  achicarFoto(f).then(function(b64){ if (mio === lecturaFoto) { foto = { nombre: (f.name || "foto").replace(/\.[^.]+$/, "").slice(0, 70) + ".jpg", b64: b64 }; mostrar("foto"); } })
+    .catch(function(){ if (mio === lecturaFoto) { err("foto", "No se pudo leer la foto. Prueba con una foto JPG o PNG."); input.value = ""; } })
+    .then(function(){ leyendo--; });
+});
+
+// Al corregir un campo, se borra el error de su sección.
+$("form").addEventListener("input", function(ev){ var c = ev.target.closest(".card-b"); if (c && ev.target.type !== "file") Array.prototype.forEach.call(c.querySelectorAll(".err.show"), function(e){ if (e.id !== "e_logo" && e.id !== "e_foto") e.classList.remove("show"); }); });
 
 // ---------- validación ----------
 function validar(){
   Array.prototype.forEach.call(document.querySelectorAll('[aria-invalid="true"]'), function(x){ x.removeAttribute("aria-invalid"); });
   var primero = null, ya = {};
-  // Se muestra el primer error de cada sección (no el último) y se marca el campo.
-  var marca = function(id, texto, foco){
-    var campo = foco || $(id);
+  var marca = function(id, texto, campo){
+    campo = campo || $(id);
     if (!ya[id]) { err(id, texto); ya[id] = 1; if (campo && campo.setAttribute) { campo.setAttribute("aria-invalid", "true"); if ($("e_" + id)) campo.setAttribute("aria-describedby", "e_" + id); } }
     if (!primero) primero = campo;
   };
-  var TXT = { equipo: "Escribe el nombre del equipo.", nombre: "Escribe tu nombre.", apellido: "Escribe tu apellido.", documento: "Escribe tu DNI o pasaporte.", pais: "Elige tu país." };
-  ["equipo","nombre","apellido","documento","pais"].forEach(function(id){ if (!val(id)) marca(id, TXT[id]); else err(id, ""); });
+  var TXT = { equipo: "Escribe el nombre del equipo.", nombre: "Escribe tu nombre.", apellido: "Escribe tu apellido." };
+  ["equipo","nombre","apellido"].forEach(function(id){ if (!val(id)) marca(id, TXT[id]); else err(id, ""); });
   var tel = val("telefono"); if (!/^\+?[\d\s().-]{7,25}$/.test(tel) || tel.replace(/\D/g, "").length < 8) marca("telefono", "Escribe un teléfono con código de país."); else err("telefono", "");
   var em = val("email"); if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em)) marca("email", "Escribe un correo válido."); else err("email", "");
   if (val("email2").toLowerCase() !== em.toLowerCase()) marca("email2", "Los dos correos no coinciden."); else err("email2", "");
-  var ps = pilotos(); err("pilotos", "");
-  if (!ps.length) marca("pilotos", "Agrega al menos un piloto.", $("addPiloto"));
-  var vistos = {};
-  ps.forEach(function(p, i){
-    var d = $("pilotos").children[i];
-    if (!p.nombre || !/^\d{1,3}$/.test(p.numero) || CATEGORIAS.indexOf(p.categoria) < 0) {
-      marca("pilotos", "Completa nombre, número (1 a 3 dígitos) y categoría del piloto " + (i + 1) + ".", !p.nombre ? d.querySelector(".p_nombre") : !/^\d{1,3}$/.test(p.numero) ? d.querySelector(".p_numero") : d.querySelector(".p_cat"));
-      return;
-    }
-    var k = p.categoria + "|" + Number(p.numero);
-    if (vistos[k]) marca("pilotos", "El número " + Number(p.numero) + " está repetido en " + p.categoria + ".", d.querySelector(".p_numero"));
-    vistos[k] = 1;
-  });
-  var ss = staff(); err("staff", "");
-  ss.forEach(function(s, i){ var d = $("staff").children[i]; if (!s.nombre || !s.documento) marca("staff", "Completa nombre y documento de la persona " + (i + 1) + ", o quítala.", !s.nombre ? d.querySelector(".s_nombre") : d.querySelector(".s_doc")); });
-  if (!document.querySelector('input[name="box"]:checked')) marca("box", "Elige una opción de box.", document.querySelector('input[name="box"]')); else err("box", "");
-  err("campeonato", "");
-  if ($("campeonato").checked) {
-    var personas = {}; ps.forEach(function(p){ if (p.nombre) personas[norm(p.nombre)] = 1; });
-    if (Object.keys(personas).length < 2) marca("campeonato", "Para el campeonato de equipos se necesitan al menos 2 pilotos distintos.", $("campeonato"));
-  }
-  if (!$("acepta").checked) marca("acepta", "Debes confirmar para enviar.", $("acepta")); else err("acepta", "");
+  var t = total();
+  if (t < MIN_PILOTOS) marca("pilotos", "Un equipo necesita al menos 2 pilotos en total.", $("n_gp3")); else if (t > MAX_PILOTOS) marca("pilotos", "Hasta " + MAX_PILOTOS + " pilotos por equipo.", $("n_gp3")); else err("pilotos", "");
+  var b = boxSel(); err("box", ""); err("foto", "");
+  if (!b) marca("box", "Elige qué box va a usar el equipo.", document.querySelector('input[name="box"]'));
+  else if (b === "produccion" && !motosSel()) marca("box", "Elige el tamaño del box de la producción.", document.querySelector('input[name="box_motos"]'));
+  else if (b === "propio" && !foto) marca("foto", "Sube una foto de la estructura del box.", $("foto"));
+  if (!$("acepta").checked) marca("acepta", "Debes aceptar para enviar.", $("acepta")); else err("acepta", "");
   if (primero) { primero.focus(); if (primero.scrollIntoView) primero.scrollIntoView({ block: "center" }); }
   return !primero;
 }
 
 function payload(){
+  var p = {}; CATS.forEach(function(c){ p[c[0]] = cant(c[0]); });
+  var b = boxSel();
   return {
-    type: "equipo_2027",
-    equipo: val("equipo"), instagram: val("instagram"), sponsors: val("sponsors"),
-    nombre: val("nombre"), apellido: val("apellido"), documento: val("documento"), pais: val("pais"),
-    telefono: val("telefono"), email: val("email"),
-    pilotos: pilotos(), staff: staff(),
-    box: (document.querySelector('input[name="box"]:checked') || {}).value || "", box_obs: val("box_obs"),
-    campeonato: $("campeonato").checked, acepta: $("acepta").checked,
-    logo: logo, hp_web: $("hp_web").value
+    type: "equipo_2027v2",
+    equipo: val("equipo"), nombre: val("nombre"), apellido: val("apellido"), telefono: val("telefono"), email: val("email"),
+    pilotos: p, box: b, box_motos: b === "produccion" ? motosSel() : "", box_desc: b === "propio" ? val("box_desc") : "",
+    box_foto: b === "propio" ? foto : null, logo: logo, acepta: $("acepta").checked, hp_web: $("hp_web").value
   };
 }
 
-function final(titulo, texto, extra){
-  $("form").style.display = "none";
+function mensaje(texto){ var m = $("msg"); m.textContent = texto; m.style.display = texto ? "block" : "none"; if (texto) m.scrollIntoView({ block: "center" }); }
+function copiar(texto, boton){
+  var ok = function(){ var t = boton.textContent; boton.textContent = "✓ Copiado"; setTimeout(function(){ boton.textContent = t; }, 1800); };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(texto).then(ok, function(){ prompt("Copia el texto:", texto); });
+  else prompt("Copia el texto:", texto);
+}
+function pantallaFinal(j, d, extra){
+  $("form").style.display = "none"; $("avisoInfo").style.display = "none";
+  var conCod = !!j.codigo;
+  var paraPilotos = "Hola. Para correr en el equipo " + d.equipo + " en el CAV 2027:\n1. La preinscripción de pilotos abre el 11 de enero de 2027: " + PREINSCRIPCION + "\n2. En «Código de equipo» escribe: " + (conCod ? j.codigo : "(el código que te paso)") + "\nSi ya te preinscribiste, súmate aquí con tu documento, tu correo y el código: " + UNIRSE + "\nSi no escribes el código, quedas sin equipo, en un box comunitario.";
+  var pendiente = MODO_PRUEBA ? !d.logo : !!j.logo_pendiente;
   var fin = $("fin"); fin.style.display = "block";
-  fin.innerHTML = '<div class="ico">' + (MODO_PRUEBA ? 'ℹ️' : '✅') + '</div><h2>' + esc(titulo) + '</h2><p>' + esc(texto) + '</p>' + (extra || "");
+  fin.innerHTML = '<div class="ico">' + (MODO_PRUEBA ? "ℹ️" : "✅") + '</div>' +
+    '<h2>' + esc(MODO_PRUEBA ? "Prueba: no se envió" : (j.actualizado ? "Equipo actualizado" : "Equipo inscrito")) + '</h2>' +
+    '<p>' + esc((j.actualizado ? "Actualizamos los datos de " : "Recibimos la inscripción de ") + d.equipo + ".") + '</p>' +
+    (conCod ? '<div class="cajacod"><div class="ayuda" style="letter-spacing:2px;font-weight:700">CÓDIGO DE TU EQUIPO</div><div class="codigo" id="codigo">' + esc(j.codigo) + '</div>' +
+      '<button type="button" class="btn2" id="copiarCod">Copiar código</button></div>' +
+      '<p><b>Qué hacer ahora:</b> pasa este código a tus pilotos. Cada uno lo escribe en «Código de equipo» de su preinscripción. También te lo mandamos a ' + esc(d.email) + ' (revisa spam).</p>'
+    : (j.correo_enviado === false
+      ? '<div class="cajacod"><p><b>Guardamos los cambios, pero ahora no pudimos reenviar el código</b> (hubo muchos envíos seguidos). El código no cambió. Si lo necesitas, escríbenos por WhatsApp.</p></div>'
+      : '<div class="cajacod"><p><b>Te reenviamos el código del equipo a ' + esc(d.email) + '</b> (revisa spam). Por seguridad, al actualizar no se muestra en pantalla. El código no cambió.</p></div>')) +
+    '<div class="textopilotos" id="txtPilotos">' + esc(paraPilotos) + '</div>' +
+    '<button type="button" class="btn2" id="copiarTxt">Copiar mensaje para mis pilotos</button>' +
+    '<a class="btn2" id="waTxt" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(paraPilotos) + '">Enviar por WhatsApp</a>' +
+    (pendiente ? '<p class="ayuda" style="margin-top:14px">Recuerda: el logo del equipo quedó pendiente. Envíalo de nuevo con el formulario (mismo correo) o por WhatsApp.</p>' : "") +
+    '<p class="ayuda" style="margin-top:10px">GP3 revisa cada inscripción y te contacta si falta algo.</p>' + (extra || "");
+  if (conCod) $("copiarCod").addEventListener("click", function(){ copiar(j.codigo, this); });
+  $("copiarTxt").addEventListener("click", function(){ copiar(paraPilotos, this); });
   fin.scrollIntoView({ behavior: "smooth", block: "start" });
 }
-function mensaje(texto){ var m = $("msg"); m.textContent = texto; m.style.display = texto ? "block" : "none"; if (texto) m.scrollIntoView({ block: "center" }); }
 
 $("form").addEventListener("submit", function(ev){
   ev.preventDefault(); mensaje("");
   if (Date.now() >= CIERRE) { mensaje("La inscripción de equipos ya cerró."); return; }
-  if (leyendoLogo) { mensaje("Espera un momento: el logo todavía se está cargando."); return; }
+  if (leyendo > 0) { mensaje("Espera un momento: el archivo todavía se está cargando."); return; }
   if (!validar()) return;
   var d = payload();
   if (MODO_PRUEBA) {
-    var vista = JSON.parse(JSON.stringify(d)); if (vista.logo) vista.logo = { nombre: vista.logo.nombre, tipo: vista.logo.tipo, bytes_aprox: Math.round(vista.logo.b64.length * 3 / 4) };
-    final("Prueba: no se envió", "Así quedaría la inscripción del equipo " + d.equipo + ".", '<pre class="payload" id="payloadPrueba">' + esc(JSON.stringify(vista, null, 2)) + "</pre>");
+    var vista = JSON.parse(JSON.stringify(d));
+    ["logo","box_foto"].forEach(function(k){ if (vista[k]) vista[k] = { nombre: vista[k].nombre, kb: kb(vista[k].b64) }; });
+    pantallaFinal({ codigo: "EQ-4F7K", actualizado: false }, d, '<pre class="payload">' + esc(JSON.stringify(vista, null, 2)) + "</pre>");
     return;
   }
   var b = $("enviar"); b.disabled = true; b.innerHTML = '<span class="spin"></span> Enviando…';
   fetch(SHEETS_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(d) })
     .then(function(r){ return r.json().catch(function(){ throw { generico: true }; }); })
-    .then(function(j){
-      if (!j || !j.ok) throw { srv: (j && j.error) || "" };
-      final(j.actualizado ? "Equipo actualizado" : "Equipo inscrito",
-        (j.actualizado ? "Actualizamos los datos de " : "Recibimos la inscripción de ") + d.equipo + ". Te llegará una confirmación a " + d.email + " (revisa también la carpeta de spam). Con ese correo entrarás a la app GP3 Pista.");
-    })
+    .then(function(j){ if (!j || !j.ok || (!j.codigo && !j.codigo_por_correo)) throw { srv: (j && j.error) || "" }; pantallaFinal(j, d); })
     .catch(function(e){
       mensaje((e && e.srv) ? e.srv : "No se pudo enviar. Revisa tu conexión e intenta de nuevo. Si sigue fallando, escríbenos por WhatsApp.");
-      b.disabled = false; b.textContent = "Enviar inscripción del equipo";
+      b.disabled = false; b.textContent = "Inscribir equipo y recibir el código";
     });
 });
+pintarResumen();
 })();
 </script>
 </body>
