@@ -106,6 +106,9 @@ select{appearance:none;background-image:url("data:image/svg+xml;utf8,<svg xmlns=
 <div class="titulo">Preinscripción de Pilotos</div>
 </div>
 
+<div id="aunNoAbre" style="display:none;margin:18px 0;padding:18px;border-radius:14px;background:#FFF4E0;color:#8A5200;font-weight:600;line-height:1.55;text-align:center">
+La preinscripción de pilotos 2027 abre el <b>11 de enero de 2027</b>.<br>Si vas a correr en un equipo, pide a tu jefe de equipo el código: lo vas a escribir aquí.<br><a href="inscripcion-equipos.html" style="color:inherit">¿Eres jefe de equipo? Inscribe tu equipo aquí (hasta el 10 de enero).</a>
+</div>
 <div class="progress" id="progress">
 <div class="step on"></div><div class="step"></div><div class="step"></div>
 </div>
@@ -165,14 +168,11 @@ select{appearance:none;background-image:url("data:image/svg+xml;utf8,<svg xmlns=
 </div>
 <div class="row2">
 <div><label class="lbl">Modelo <span class="req">*</span></label><input id="modelo" type="text" placeholder="Ej: R6"><div class="err" id="e_modelo">Falta el modelo</div></div>
-<div><label class="lbl">Equipo</label><input id="equipo" type="text" placeholder="Opcional"></div>
-</div>
 <div><label class="lbl">Sponsor</label><input id="sponsor" type="text" placeholder="Sponsor principal (opcional)"></div>
-<div class="row2">
-<div><label class="lbl">Jefe de equipo</label><input id="jefe_equipo" type="text" placeholder="Opcional"></div>
-<div><label class="lbl">Pilotos en el equipo</label><input id="pilotos_equipo" type="number" min="1" inputmode="numeric" placeholder="Opcional"></div>
 </div>
-<div><label class="lbl">Espacio de carpa requerido</label><input id="carpa" type="text" list="carpas" placeholder="Ej: 3×6 (opcional)"><datalist id="carpas"><option value="3×3"></option><option value="3×6"></option><option value="4×3"></option><option value="4×6"></option><option value="6×6"></option><option value="6×9"></option><option value="No requiere"></option></datalist></div>
+<div><label class="lbl" for="equipo_codigo">Código de equipo</label><input id="equipo_codigo" aria-describedby="e_codigo codigoOk" type="text" maxlength="600" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="Ej: EQ-4F7K (opcional)">
+<div id="codigoOk" aria-live="polite" style="display:none;font-size:13px;font-weight:700;color:#076B48;margin-top:6px"></div><div class="err" id="e_codigo" role="alert">No encontramos ese código</div>
+<div style="font-size:12px;color:var(--gray);line-height:1.5;margin-top:6px">Si corres en un equipo, pide el código a tu jefe de equipo. <b>Tener equipo no es obligatorio:</b> si lo dejas vacío, quedas sin equipo y vas a un box comunitario.</div></div>
 <div class="fed-strip"><div class="fed-label">Bajo el amparo de</div><div class="fed-logos"><img src="camod-logo.png" alt="CAMOD" onerror="this.style.display='none';"></div></div>
 </div>
 </div>
@@ -567,6 +567,19 @@ if(DOM_OK[d]) return null; if(DOM_FIX[d]) return p[0]+"@"+DOM_FIX[d]; if(/\.(con
 function setErr(id,show){document.getElementById("e_"+id).classList.toggle("show",show);}
 function val(id){return (document.getElementById(id).value||"").trim();}
 
+/* ===== Código de equipo (26-dic-2026) ===== */
+var CODIGO_OK=null;
+function normCodigo(s){ var t=String(s||"").toUpperCase().replace(/EQUIPOS?/g," "); var m=t.match(/EQ[^0-9A-Z]{0,3}[0-9A-Z]{4}(?![0-9A-Z])/g); if(m) return "EQ-"+m[m.length-1].replace(/[^0-9A-Z]/g,"").slice(-4); var c=t.replace(/[^0-9A-Z]/g,""); if(c.indexOf("EQ")===0&&c.length===6) c=c.slice(2); return /^[0-9A-Z]{4}$/.test(c)?"EQ-"+c:""; }
+function pintarCodigo(){ var o=document.getElementById("codigoOk"); if(CODIGO_OK){ o.textContent="✓ Equipo: "+CODIGO_OK.equipo; o.style.display="block"; } else o.style.display="none"; }
+async function consultarCodigo(cod){
+ if(MODO_PRUEBA){ return cod==="EQ-4F7K"?{ok:true,codigo:cod,equipo:"Equipo de ejemplo"}:{ok:false,error:"No encontramos ese código. Revísalo con tu jefe de equipo."}; }
+ try{
+  var ac=typeof AbortController==="function"?new AbortController():null; var to=setTimeout(function(){ if(ac) ac.abort(); },15000);
+  var r=await fetch(SHEETS_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({type:"equipo_codigo",codigo:cod}),signal:ac?ac.signal:undefined});
+  clearTimeout(to); return await r.json();
+ }catch(_){ return null; }
+}
+document.getElementById("equipo_codigo").addEventListener("input",function(){ CODIGO_OK=null; pintarCodigo(); setErr("codigo",false); });
 function validarPaso(n){
 let ok=true;
 if(n===1){
@@ -604,6 +617,18 @@ btnSig.onclick=async()=>{
 if(btnSig.disabled) return;
 document.getElementById("e_envio").classList.remove("show");
 if(paso===2){
+ // Código de equipo (26-dic-2026): si escribió uno, se verifica antes de seguir.
+ var cod=normCodigo(val("equipo_codigo")); setErr("codigo",false);
+ if(val("equipo_codigo") && !cod){ var eCo=document.getElementById("e_codigo"); eCo.textContent="El código tiene la forma EQ-4F7K. Revísalo con tu jefe de equipo, o déjalo vacío si corres sin equipo."; setErr("codigo",true); document.getElementById("equipo_codigo").focus(); return; }
+ if(cod && (!CODIGO_OK || CODIGO_OK.codigo!==cod)){
+  var txtC=btnSig.textContent; btnSig.disabled=true; btnSig.innerHTML='<div class="spin"></div> Verificando código...';
+  var rc=await consultarCodigo(cod);
+  btnSig.disabled=false; btnSig.textContent=txtC;
+  if(normCodigo(val("equipo_codigo"))!==cod){ return; } // cambió o borró el código mientras se verificaba
+  if(rc && rc.ok){ CODIGO_OK={codigo:rc.codigo,equipo:rc.equipo}; pintarCodigo(); }
+  else if(rc && rc.error && !rc.limitado){ var eC2=document.getElementById("e_codigo"); eC2.textContent=rc.error+" Si corres sin equipo, déjalo vacío."; setErr("codigo",true); document.getElementById("equipo_codigo").focus(); return; }
+  // Sin conexión o con muchas consultas: se deja seguir; el servidor vuelve a verificar el código al guardar.
+ }
  // Se consulta mi_doc para el documento, la categoría y el número actuales.
  var cV=val("categoria"), nV=val("numero");
  MI=null;
@@ -707,8 +732,11 @@ if(!ya_visible) window.scrollTo({top:0,behavior:"smooth"});
 }
 // Modo prueba: con ?prueba=1 el formulario NO envía nada; muestra lo que se guardaría.
 const MODO_PRUEBA=/[?&]prueba=1(&|$)/.test(location.search);
+// 26-dic-2026 (Antonio): primero los equipos hasta el 10-ene; la preinscripción de pilotos abre el 11-ene-2027, 00:00 de Argentina.
+var APERTURA_PILOTOS=Date.UTC(2027,0,11,3,0,0);
+if(Date.now()<APERTURA_PILOTOS && !MODO_PRUEBA){ document.getElementById("aunNoAbre").style.display="block"; document.getElementById("form").style.display="none"; document.getElementById("progress").style.display="none"; }
 function mostrarPrueba(p){
- var t="MODO PRUEBA (no se guardó nada). Se enviaría: "+p.nombre+" "+p.apellido+" · "+p.campeonato+" · País: "+p.pais+" · "+p.categoria+" N° "+p.numero+" · Neumáticos: "+p.neumaticos+" · Lluvia: "+p.neumatico_lluvia+" · Fecha: "+p.circ_id;
+ var t="MODO PRUEBA (no se guardó nada). Se enviaría: "+p.nombre+" "+p.apellido+" · "+p.campeonato+" · País: "+p.pais+" · "+p.categoria+" N° "+p.numero+" · Neumáticos: "+p.neumaticos+" · Lluvia: "+p.neumatico_lluvia+" · Fecha: "+p.circ_id+" · Equipo: "+(p.equipo?p.equipo+" ("+p.equipo_codigo+")":"sin equipo (box comunitario)");
  mostrarFinal("ok",t);
  var tt=document.querySelector("#exito .ok-t"); if(tt) tt.textContent="Prueba OK";
 }
@@ -720,7 +748,7 @@ var miPre=null; try{ miPre=await consultarMiDoc(dnPre,null,null,false); }catch(_
 btnSig.disabled=false; btnSig.textContent="Confirmar reserva";
 if(miPre && miPre.inscritos.length){
  var y=miPre.inscritos[miPre.inscritos.length-1];
- mostrarFinal("ya","Con ese documento ya tienes una preinscripción para 2027 ("+(y.categoria||"")+(y.numero?" · N° "+y.numero:"")+"). No hace falta enviarla de nuevo. Si necesitas corregir un dato (por ejemplo tu email), escríbenos por WhatsApp"+linkWa()+".");
+ mostrarFinal("ya","Con ese documento ya tienes una preinscripción para 2027 ("+(y.categoria||"")+(y.numero?" · N° "+y.numero:"")+"). No hace falta enviarla de nuevo. "+(val("equipo_codigo")?"Para sumarte a tu equipo, entra a panel.gp3sports.lat/unirse-equipo.html con tu documento, tu email y el código "+(normCodigo(val("equipo_codigo"))||val("equipo_codigo"))+".":"Si quieres sumarte a un equipo, entra a panel.gp3sports.lat/unirse-equipo.html con el código que te dé tu jefe de equipo. Si necesitas corregir otro dato (por ejemplo tu email), escríbenos por WhatsApp"+linkWa()+"."));
  return;
 }
 btnSig.disabled=true;
@@ -733,8 +761,8 @@ nombre:val("nombre"),apellido:val("apellido"),dni:val("dni"),nacimiento:val("nac
 provincia:val("provincia"),localidad:val("localidad"),domicilio:val("domicilio"),
 telefono:val("telefono"),telefono_acomp:val("telefono_acomp"),email:val("email"),instagram:val("instagram"),
 categoria:val("categoria"),numero:val("numero"),marca:val("marca"),modelo:val("modelo"),
-equipo:val("equipo"),sponsor:val("sponsor"),
-jefe_equipo:val("jefe_equipo"),pilotos_equipo:val("pilotos_equipo"),carpa:val("carpa"),
+equipo:CODIGO_OK?CODIGO_OK.equipo:"",equipo_codigo:CODIGO_OK?CODIGO_OK.codigo:val("equipo_codigo"),sponsor:val("sponsor"),
+jefe_equipo:"",pilotos_equipo:"",carpa:"",
 circ_id:fechaSel,circuito:f?f.nom:fechaSel,jueves:juevesSel,
 campeonato:campeonatoSel,pais:paisTexto(),neumatico_lluvia:neuLluvia(),
 neumaticos:neuTexto(),neumaticos_json:neuJSON()
