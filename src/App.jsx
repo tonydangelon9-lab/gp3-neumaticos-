@@ -8,7 +8,7 @@ green:"#00a884",orange:"#ef6c00",yellow:"#c8920a",
 };
 
 const ADMIN_PIN    = "A2030";
-const VERSION = "v2026.12.27-A";
+const VERSION = "v2026.12.27-H";
 const VENDEDOR_PIN = "N2030";
 const ENTRADAS_PIN = "E2030";
 const MERCH_PIN = "M2030";
@@ -857,54 +857,78 @@ const [pulserasAcomp,setPulserasAcomp]=useState([]);
   const [acredList,setAcredList]=useState([]);
   const [acredMsg,setAcredMsg]=useState("");
   const [acredCargado,setAcredCargado]=useState(false);
-  const acredRef=useRef({key:"",list:[],dirty:false,cargado:false,circ_id:"",circuito:""});
-  const ACRED_CUPOS={mecanico:3,sponsor:5,invitado:5};
-  const acredKey=(p)=>{const d=((p&&(p.dni||p.doc))||"").toString().replace(/\D/g,"");const c=((p&&p.circ_id)||"").toString();return (d&&c)?d+"_"+c:"";};
+  const acredRef=useRef({key:"",list:[],dirty:false,cargado:false,circ_id:"",circuito:"",conocidos:[]});
+  // CAV 2027 en adelante (Antonio, 27-dic-2026): acompañantes POR FECHA, 2 mecánicos, 3 sponsors y 3 invitados,
+  // cada uno con su propio correo; el piloto también los puede cargar desde la app (comparten la misma lista).
+  const acred27=(c)=>{const m=String(c||"").match(/^(\d{2})f\d+$/i);return !!m&&parseInt(m[1],10)>=27;};
+  const ACRED_CUPOS=acred27(pagar&&pagar.circ_id)?{mecanico:2,sponsor:3,invitado:3}:{mecanico:3,sponsor:5,invitado:5};
+  const acredTxtCupo=()=>"Cupo máximo: "+ACRED_CUPOS.mecanico+" mecánicos, "+ACRED_CUPOS.sponsor+" sponsors, "+ACRED_CUPOS.invitado+" invitados"+(acred27(pagar&&pagar.circ_id)?" por fecha":"");
+  // Clave de la lista: en 2027 la misma que el servidor y la app (documento con la K del RUT y sin ceros adelante).
+  const acredKey=(p)=>{const c=((p&&p.circ_id)||"").toString();const raw=((p&&(p.dni||p.doc))||"").toString();
+    const d=acred27(c)?raw.toUpperCase().replace(/[^0-9K]/g,"").replace(/^0+/,""):raw.replace(/\D/g,"");return (d&&c)?d+"_"+c:"";};
+  const acredVivo=(a)=>(a&&a.estado)!=="anulado";
+  // 2027: quien ya tiene pase o lo cargó el piloto desde la app conserva tipo y correo (el servidor tampoco los cambia)
+  const acredFijo=(a)=>acred27(pagar&&pagar.circ_id)&&!!a&&(!!a.codigo||/^app_/.test(String(a.id||"")));
+  const acredRepetido=(l,i)=>{if(!acredVivo(l[i]))return false;const e=((l[i]&&l[i].email)||"").trim().toLowerCase();const ep=((pagar&&pagar.email)||"").toString().trim().toLowerCase();return !!e&&((!!ep&&e===ep)||l.some((a,j)=>j!==i&&acredVivo(a)&&((a.email||"").trim().toLowerCase()===e)));};
+  const acredHayRepetidos=()=>acred27(pagar&&pagar.circ_id)&&acredList.some((a,i)=>acredRepetido(acredList,i));
   const acredFilas=(l)=>l.filter(a=>(((a.nombre||"")+(a.apellido||"")+(a.email||"")).trim()));
   useEffect(()=>{
     let vivo=true;
     const k=pagar?acredKey(pagar):"";
     setAcredList([]);setAcredMsg("");setAcredCargado(false);
-    acredRef.current={key:k,list:[],dirty:false,cargado:false,circ_id:((pagar&&pagar.circ_id)||"").toString(),circuito:((pagar&&pagar.circuito)||"").toString()};
+    acredRef.current={key:k,list:[],dirty:false,cargado:false,circ_id:((pagar&&pagar.circ_id)||"").toString(),circuito:((pagar&&pagar.circuito)||"").toString(),conocidos:[]};
     if(!k)return;
     fetch(withKey(SHEETS_URL+"?tipo=acreditaciones&insc_id="+encodeURIComponent(k)))
       .then(r=>r.json())
       .then(rows=>{
         if(!vivo||!Array.isArray(rows))return;
-        const lista=rows.map(a=>({id:(a.id||("acr_"+Date.now()+"_"+Math.floor(Math.random()*100000))),tipo:a.tipo||"invitado",nombre:a.nombre||"",apellido:a.apellido||"",nacimiento:a.nacimiento||"",email:a.email||""}));
+        const lista=rows.map(a=>({id:(a.id||("acr_"+Date.now()+"_"+Math.floor(Math.random()*100000))),tipo:a.tipo||"invitado",nombre:a.nombre||"",apellido:a.apellido||"",nacimiento:a.nacimiento||"",email:a.email||"",estado:(a.estado||"").toString(),codigo:(a.codigo||"").toString()}));
         setAcredList(lista);setAcredCargado(true);
-        acredRef.current.list=lista;acredRef.current.cargado=true;
+        acredRef.current.list=lista;acredRef.current.cargado=true;acredRef.current.conocidos=lista.map(a=>a.id);
       })
       .catch(()=>{if(vivo)setAcredMsg("No se pudieron cargar los acompañantes. Reabre la ficha para reintentar.");});
     return ()=>{
       vivo=false;
       const s=acredRef.current;
       if(s.dirty&&s.cargado&&s.key){
-        try{syncSheets("acreditacion_set",{insc_id:s.key,circ_id:s.circ_id,circuito:s.circuito,lista:acredFilas(s.list)});}catch(e){}
+        try{syncSheets("acreditacion_set",{insc_id:s.key,circ_id:s.circ_id,circuito:s.circuito,lista:acredFilas(s.list),conocidos:s.conocidos});}catch(e){}
       }
     };
   },[pagar?acredKey(pagar):""]);
   const acredMut=(nueva)=>{setAcredList(nueva);acredRef.current.list=nueva;acredRef.current.dirty=true;};
-  const acredCount=(tipo)=>acredList.filter(a=>a.tipo===tipo).length;
+  const acredCount=(tipo)=>acredList.filter(a=>a.tipo===tipo&&acredVivo(a)).length;
   const acredAdd=()=>{
     if(!acredCargado)return;
-    const tipo=acredCount("invitado")<5?"invitado":(acredCount("mecanico")<3?"mecanico":(acredCount("sponsor")<5?"sponsor":null));
-    if(!tipo){setAcredMsg("Cupo máximo: 3 mecánicos, 5 sponsors, 5 invitados");return;}
+    const tipo=acredCount("invitado")<ACRED_CUPOS.invitado?"invitado":(acredCount("mecanico")<ACRED_CUPOS.mecanico?"mecanico":(acredCount("sponsor")<ACRED_CUPOS.sponsor?"sponsor":null));
+    if(!tipo){setAcredMsg(acredTxtCupo());return;}
     setAcredMsg("");
     acredMut([...acredList,{id:"acr_"+Date.now()+"_"+Math.floor(Math.random()*100000),tipo:tipo,nombre:"",apellido:"",nacimiento:"",email:""}]);
   };
   const acredSet=(i,k,v)=>{
-    if(k==="tipo"){const cnt=acredList.filter((a,j)=>j!==i&&a.tipo===v).length;if(cnt>=ACRED_CUPOS[v]){setAcredMsg(v==="mecanico"?"Cupo máximo de mecánicos: 3":"Cupo máximo de "+v+"s: 5");return;}}
+    if(k==="tipo"){const cnt=acredList.filter((a,j)=>j!==i&&a.tipo===v&&acredVivo(a)).length;if(cnt>=ACRED_CUPOS[v]){setAcredMsg(v==="mecanico"?"Cupo máximo de mecánicos: "+ACRED_CUPOS.mecanico:"Cupo máximo de "+v+"s: "+ACRED_CUPOS[v]);return;}}
     setAcredMsg("");
     acredMut(acredList.map((a,j)=>j===i?{...a,[k]:v}:a));
   };
-  const acredDel=(i)=>acredMut(acredList.filter((_,j)=>j!==i));
+  const acredDel=(i)=>{const a=acredList[i];if(a&&a.codigo&&acredVivo(a)&&!window.confirm((((a.nombre||"")+" "+(a.apellido||"")).trim()||"Este acompañante")+" ya tiene su pase con QR. Si lo quitas, su QR deja de valer. ¿Quitarlo?"))return;acredMut(acredList.filter((_,j)=>j!==i));};
   const acredGuardar=()=>{
     const k=acredKey(pagar);
     if(!k||!acredCargado)return;
-    syncSheets("acreditacion_set",{insc_id:k,circ_id:((pagar&&pagar.circ_id)||"").toString(),circuito:((pagar&&pagar.circuito)||"").toString(),lista:acredFilas(acredList)});
+    if(acredHayRepetidos()){setAcredMsg("Hay correos repetidos o el del piloto: cada acompañante necesita su propio correo.");return false;}
+    const _enviada=acredFilas(acredList);
+    const _p=syncSheets("acreditacion_set",{insc_id:k,circ_id:((pagar&&pagar.circ_id)||"").toString(),circuito:((pagar&&pagar.circuito)||"").toString(),lista:_enviada,conocidos:acredRef.current.conocidos});
     acredRef.current.dirty=false;
+    // lo recién guardado ya es "conocido": si después se quita, el servidor lo quita (o lo anula si tenía pase)
+    {const _c=new Set(acredRef.current.conocidos||[]);_enviada.forEach(a=>{if(a&&a.id)_c.add(a.id);});acredRef.current.conocidos=[..._c];}
     setAcredMsg("✓ Acompañantes enviados");
+    // 2027: se vuelve a leer la lista para mostrar lo que quedó (cupo compartido con la app, correos repetidos)
+    if(acred27(pagar&&pagar.circ_id))Promise.resolve(_p).then(()=>new Promise(r=>setTimeout(r,2500))).then(()=>fetch(withKey(SHEETS_URL+"?tipo=acreditaciones&insc_id="+encodeURIComponent(k)))).then(r=>r.json()).then(rows=>{
+      if(!Array.isArray(rows)||acredRef.current.key!==k||acredRef.current.dirty)return;   // otra ficha, o el cajero siguió editando
+      const ids=new Set(rows.map(a=>String(a.id||"")));
+      const fuera=_enviada.filter(a=>!ids.has(String(a.id||"")));
+      const lista=rows.map(a=>({id:(a.id||("acr_"+Date.now()+"_"+Math.floor(Math.random()*100000))),tipo:a.tipo||"invitado",nombre:a.nombre||"",apellido:a.apellido||"",nacimiento:a.nacimiento||"",email:a.email||"",estado:(a.estado||"").toString(),codigo:(a.codigo||"").toString()}));
+      setAcredList(lista);acredRef.current.list=lista;acredRef.current.conocidos=lista.map(a=>a.id);
+      if(fuera.length)setAcredMsg("Quedaron "+lista.length+" acompañantes. No entraron "+fuera.length+" (cupo de la fecha lleno, correo repetido o el del piloto). Puede que el piloto haya cargado desde la app.");
+    }).catch(()=>{});
   };
 const [precioManualOn,setPrecioManualOn]=useState(false);
 const [pFactura,setPFactura]=useState("CF");
@@ -1053,13 +1077,15 @@ const addPagoL=()=>setPagos(prev=>[...prev,{metodo:pTarget.moneda==="USD"?"efect
 const delPagoL=idx=>setPagos(prev=>{const n=prev.filter((_,i)=>i!==idx);return n.length?n:[{metodo:pTarget.moneda==="USD"?"efectivo_usd":"efectivo_ars",moneda:pTarget.moneda,monto:pTarget.total}];});
 const togglePagoL=(idx,p)=>{const nm=p.moneda==="USD"?"ARS":"USD";const otras=pagos.reduce((s,q,j)=>j===idx?s:s+convM(Number(q.monto)||0,q.moneda,pTarget.moneda),0);const faltaT=Math.max(0,Math.round((pTarget.total-otras)*100)/100);setPagoL(idx,{moneda:nm,monto:nm==="USD"?usd10(convM(faltaT,pTarget.moneda,nm)):Math.round(convM(faltaT,pTarget.moneda,nm))});};
 const _fmtF=(ini,fin)=>{try{var mm=["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];var a=(ini||"").split("-"),b=(fin||"").split("-");return (+a[2])+" – "+(+b[2])+" "+mm[(+b[1])-1]+" "+b[0];}catch(e){return "";}};
-  const confirmarPago=()=>{if(!pagar)return;{const _fi=fichaInfo();if(_fi.tc&&_fi.tc.metodo!=="bonificado"&&!(_fi.tc.monto>0)){alert("El Track Day quedó en $0. Revisa el precio o márcalo como Bonificado.");return;}if(_fi.sc&&!(_fi.sc.monto>0)){alert("El seguro quedó en $0. Revisa el precio.");return;}}if(manualMode&&!soloTrack&&!pagoEdit){const _nmD=(manualPil.nombre||"").trim();const _yaI=_nmD?ventaDe({nombre:_nmD,apellido:"",circ_id:(pagar.circ_id||(fFecha!=="todas"?fFecha:eventoActivo))}):null;if(_yaI&&!window.confirm(_nmD+" ya tiene una inscripción pagada en esta fecha ("+fmtMon2(_yaI.total_monto,_yaI.moneda)+"). ¿Cobrar otra?"))return;}if(manualMode&&soloTrack){const _nm=(manualPil.nombre||"").trim();if(!_nm){alert("Pon el nombre del piloto");return;}if(fTrack==="no"){alert("Marca el Track Day");return;}const _ef={nombre:_nm,apellido:"",categoria:manualPil.categoria||"",numero:manualPil.numero,circ_id:(pagar.circ_id||(fFecha!=="todas"?fFecha:eventoActivo)),email:""};if(onNuevoPiloto&&manualPil.categoria)onNuevoPiloto({nombre:_nm,numero:manualPil.numero,categoria:manualPil.categoria});cobrarExtrasFicha(_ef,null);setPagar(null);setPagoEdit(null);resetExtras();return;}try{if(acredCargado&&acredRef.current.dirty)acredGuardar();}catch(e){} const efCat=manualMode?(manualPil.categoria||""):(pagar.categoria||"");if(manualMode&&!(manualPil.nombre||"").trim()){alert("Pon el nombre del piloto");return;}if(manualMode&&!efCat){alert("Elige la categoría");return;}const limpios=pagos.filter(x=>(Number(x.monto)||0)>0).map(x=>({metodo:x.metodo,moneda:x.moneda,monto:Number(x.monto)||0}));if(!limpios.length)return;const eff=pTarget.total>0?pTarget.total:pCub;const efPil=manualMode?{nombre:manualPil.nombre,apellido:"",categoria:efCat,numero:manualPil.numero,circ_id:(pagar.circ_id||(fFecha!=="todas"?fFecha:eventoActivo)),email:""}:pagar;const extra={tipo_factura:pFactura,cuit:pFactura==="FAC"?pCuit:"",pulsera_piloto:pulseraPiloto,pulseras_acomp:pulserasAcomp.filter(x=>(""+x).trim()),comentario:(comentario||"").trim(),cat2:(cat2On&&cat2Cat)?{categoria:cat2Cat,valor:Number(cat2Val)||0,moneda:pTarget.moneda}:null,base1:Number(precioBase)||0,manual:!!(manualMode||(pagoEdit&&pagoEdit.insc_manual))};if(manualMode&&datosCompletos&&onCrearPreinscripcion){const _nm=(manualPil.nombre||"").trim();let _no=_nm,_ap=(pilFull.apellido||"").trim();if(!_ap){const _sp=_nm.split(/\s+/);if(_sp.length>1){_no=_sp[0];_ap=_sp.slice(1).join(" ");}}onCrearPreinscripcion({nombre:_no,apellido:_ap,dni:pilFull.dni,nacimiento:pilFull.nacimiento,provincia:pilFull.provincia,localidad:pilFull.localidad,domicilio:pilFull.domicilio,telefono:pilFull.telefono,telefono_acomp:pilFull.telefono_acomp,email:pilFull.email,categoria:efCat,numero:manualPil.numero,marca:pilFull.marca,modelo:pilFull.modelo,equipo:pilFull.equipo,sponsor:pilFull.sponsor,jefe_equipo:pilFull.jefe_equipo,carpa:pilFull.carpa,jueves:((CIRCUITOS_BASE.find(c=>c.id===efPil.circ_id)||{}).sinJueves?"No":pilFull.jueves),circ_id:efPil.circ_id});}if(manualMode&&onNuevoPiloto)onNuevoPiloto({nombre:manualPil.nombre,numero:manualPil.numero,categoria:efCat});if(pagoEdit){const _pr=onEditarPago&&onEditarPago(pagoEdit,efPil,limpios,eff,pTarget.moneda,extra);cobrarExtrasFicha(efPil,_pr);}else{const _pr=onPagar&&onPagar(efPil,limpios,eff,pTarget.moneda,extra);cobrarExtrasFicha(efPil,_pr);}
+  const confirmarPago=()=>{if(!pagar)return;{const _fi=fichaInfo();if(_fi.tc&&_fi.tc.metodo!=="bonificado"&&!(_fi.tc.monto>0)){alert("El Track Day quedó en $0. Revisa el precio o márcalo como Bonificado.");return;}if(_fi.sc&&!(_fi.sc.monto>0)){alert("El seguro quedó en $0. Revisa el precio.");return;}}if(manualMode&&!soloTrack&&!pagoEdit){const _nmD=(manualPil.nombre||"").trim();const _yaI=_nmD?ventaDe({nombre:_nmD,apellido:"",circ_id:(pagar.circ_id||(fFecha!=="todas"?fFecha:eventoActivo))}):null;if(_yaI&&!window.confirm(_nmD+" ya tiene una inscripción pagada en esta fecha ("+fmtMon2(_yaI.total_monto,_yaI.moneda)+"). ¿Cobrar otra?"))return;}if(manualMode&&soloTrack){const _nm=(manualPil.nombre||"").trim();if(!_nm){alert("Pon el nombre del piloto");return;}if(fTrack==="no"){alert("Marca el Track Day");return;}const _ef={nombre:_nm,apellido:"",categoria:manualPil.categoria||"",numero:manualPil.numero,circ_id:(pagar.circ_id||(fFecha!=="todas"?fFecha:eventoActivo)),email:""};if(onNuevoPiloto&&manualPil.categoria)onNuevoPiloto({nombre:_nm,numero:manualPil.numero,categoria:manualPil.categoria});cobrarExtrasFicha(_ef,null);setPagar(null);setPagoEdit(null);resetExtras();return;}if(acredCargado&&acredHayRepetidos()){setAcredMsg("Hay correos repetidos o el del piloto en los acompañantes: corrígelos antes de cobrar.");alert("Hay correos repetidos o el del piloto en los acompañantes. Corrígelos antes de cobrar.");return;}try{if(acredCargado&&acredRef.current.dirty)acredGuardar();}catch(e){} const efCat=manualMode?(manualPil.categoria||""):(pagar.categoria||"");if(manualMode&&!(manualPil.nombre||"").trim()){alert("Pon el nombre del piloto");return;}if(manualMode&&!efCat){alert("Elige la categoría");return;}const limpios=pagos.filter(x=>(Number(x.monto)||0)>0).map(x=>({metodo:x.metodo,moneda:x.moneda,monto:Number(x.monto)||0}));if(!limpios.length)return;const eff=pTarget.total>0?pTarget.total:pCub;const efPil=manualMode?{nombre:manualPil.nombre,apellido:"",categoria:efCat,numero:manualPil.numero,circ_id:(pagar.circ_id||(fFecha!=="todas"?fFecha:eventoActivo)),email:""}:pagar;const extra={tipo_factura:pFactura,cuit:pFactura==="FAC"?pCuit:"",pulsera_piloto:pulseraPiloto,pulseras_acomp:pulserasAcomp.filter(x=>(""+x).trim()),comentario:(comentario||"").trim(),cat2:(cat2On&&cat2Cat)?{categoria:cat2Cat,valor:Number(cat2Val)||0,moneda:pTarget.moneda}:null,base1:Number(precioBase)||0,manual:!!(manualMode||(pagoEdit&&pagoEdit.insc_manual))};if(manualMode&&datosCompletos&&onCrearPreinscripcion){const _nm=(manualPil.nombre||"").trim();let _no=_nm,_ap=(pilFull.apellido||"").trim();if(!_ap){const _sp=_nm.split(/\s+/);if(_sp.length>1){_no=_sp[0];_ap=_sp.slice(1).join(" ");}}onCrearPreinscripcion({nombre:_no,apellido:_ap,dni:pilFull.dni,nacimiento:pilFull.nacimiento,provincia:pilFull.provincia,localidad:pilFull.localidad,domicilio:pilFull.domicilio,telefono:pilFull.telefono,telefono_acomp:pilFull.telefono_acomp,email:pilFull.email,categoria:efCat,numero:manualPil.numero,marca:pilFull.marca,modelo:pilFull.modelo,equipo:pilFull.equipo,sponsor:pilFull.sponsor,jefe_equipo:pilFull.jefe_equipo,carpa:pilFull.carpa,jueves:((CIRCUITOS_BASE.find(c=>c.id===efPil.circ_id)||{}).sinJueves?"No":pilFull.jueves),circ_id:efPil.circ_id});}if(manualMode&&onNuevoPiloto)onNuevoPiloto({nombre:manualPil.nombre,numero:manualPil.numero,categoria:efCat});if(pagoEdit){const _pr=onEditarPago&&onEditarPago(pagoEdit,efPil,limpios,eff,pTarget.moneda,extra);cobrarExtrasFicha(efPil,_pr);}else{const _pr=onPagar&&onPagar(efPil,limpios,eff,pTarget.moneda,extra);cobrarExtrasFicha(efPil,_pr);}
   // Envío de pases QR (piloto + acompañantes pendientes). Corre para: (a) preinscritos con DNI y
   // email, (b) cobro MANUAL con "datos completos" (DNI + email cargados) — pedido de Antonio
   // 6-ago-2026 — y (c) también al EDITAR un pago, para que salgan los pases de acompañantes
   // agregados después de pagar. El servidor nunca duplica: solo manda los que siguen "pendiente".
   try{
-    var _dniP=(!manualMode?((pagar&&(pagar.dni||pagar.doc))||""):(datosCompletos?(pilFull.dni||""):"")).toString().replace(/\D/g,"");
+    var _dniRaw=(!manualMode?((pagar&&(pagar.dni||pagar.doc))||""):(datosCompletos?(pilFull.dni||""):"")).toString();
+    // 2027: la misma clave que la lista de acompañantes (con la K del RUT y sin ceros adelante)
+    var _dniP=acred27(efPil&&efPil.circ_id)?_dniRaw.toUpperCase().replace(/[^0-9K]/g,"").replace(/^0+/,""):_dniRaw.replace(/\D/g,"");
     var _emailP=(!manualMode?((pagar&&pagar.email)||""):(datosCompletos?(pilFull.email||""):"")).toString().trim();
     if(_dniP&&_emailP){
       var _cid=(efPil.circ_id||"").toString();
@@ -1537,10 +1563,10 @@ return(
           <div style={{fontSize:11,color:acredMsg?"#cc1133":C.gray}}>{acredMsg||"Cargando acompañantes…"}</div>
         ) : (
           <div>
-            <div style={{fontSize:10,color:C.gray,marginBottom:8}}>Hasta 3 mecánicos, 5 sponsors y 5 invitados. Se cargan aquí o en la preinscripción del piloto.</div>
+            <div style={{fontSize:10,color:C.gray,marginBottom:8}}>{acred27(pagar&&pagar.circ_id)?"Por piloto en esta fecha: hasta 2 mecánicos, 3 sponsors y 3 invitados, cada uno con su propio correo. Incluye los que el piloto cargó desde la app. El pase vale solo para esta fecha.":"Hasta 3 mecánicos, 5 sponsors y 5 invitados. Se cargan aquí o en la preinscripción del piloto."}</div>
             {acredList.map((a,i)=>(
               <div key={a.id} style={{border:"1px solid "+C.border2,borderRadius:8,padding:8,paddingRight:26,marginBottom:6,display:"grid",gridTemplateColumns:"1fr 1fr",gap:6,position:"relative"}}>
-                <select value={a.tipo||"invitado"} onChange={e=>acredSet(i,"tipo",e.target.value)} style={{padding:"6px",borderRadius:6,border:"1px solid "+C.border2}}>
+                <select value={a.tipo||"invitado"} disabled={acredFijo(a)} title={acredFijo(a)?"Ya tiene pase o lo cargó el piloto desde la app: el tipo no se cambia":""} onChange={e=>acredSet(i,"tipo",e.target.value)} style={{padding:"6px",borderRadius:6,border:"1px solid "+C.border2}}>
                   <option value="invitado">Invitado</option>
                   <option value="mecanico">Mecánico</option>
                   <option value="sponsor">Sponsor propio</option>
@@ -1548,7 +1574,9 @@ return(
                 <input type="date" value={a.nacimiento||""} onChange={e=>acredSet(i,"nacimiento",e.target.value)} style={{padding:"6px",borderRadius:6,border:"1px solid "+C.border2}}/>
                 <input value={a.nombre||""} placeholder="Nombre" onChange={e=>acredSet(i,"nombre",e.target.value)} style={{padding:"6px",borderRadius:6,border:"1px solid "+C.border2}}/>
                 <input value={a.apellido||""} placeholder="Apellido" onChange={e=>acredSet(i,"apellido",e.target.value)} style={{padding:"6px",borderRadius:6,border:"1px solid "+C.border2}}/>
-                <input type="email" value={a.email||""} placeholder="Email (ahí llega su pase QR)" onChange={e=>acredSet(i,"email",e.target.value)} style={{gridColumn:"1 / span 2",padding:"6px",borderRadius:6,border:"1px solid "+C.border2}}/>
+                <input type="email" value={a.email||""} readOnly={acredFijo(a)} title={acredFijo(a)?"Ya tiene pase o lo cargó el piloto desde la app: el correo no se cambia":""} placeholder="Email (ahí llega su pase QR)" onChange={e=>acredSet(i,"email",e.target.value)} style={{gridColumn:"1 / span 2",padding:"6px",borderRadius:6,border:"1px solid "+(acred27(pagar&&pagar.circ_id)&&acredRepetido(acredList,i)?"#cc1133":C.border2)}}/>
+                {acred27(pagar&&pagar.circ_id)&&acredRepetido(acredList,i)?<div style={{gridColumn:"1 / span 2",fontSize:10,color:"#cc1133"}}>Correo repetido o del piloto: cada acompañante necesita el suyo.</div>:null}
+                {acred27(pagar&&pagar.circ_id)&&a.estado?<div style={{gridColumn:"1 / span 2",fontSize:10,fontWeight:700,color:a.estado==="anulado"?"#cc1133":a.estado==="enviado"?C.green:C.gray}}>{a.estado==="anulado"?"ANULADO (no cuenta en el cupo)":a.estado==="enviado"?"PASE ENVIADO":"PENDIENTE"}</div>:null}
                 <button onClick={()=>acredDel(i)} style={{position:"absolute",top:0,right:0,background:"transparent",border:"none",color:"#cc1133",cursor:"pointer",fontSize:16,padding:"6px 8px"}}>×</button>
               </div>
             ))}
