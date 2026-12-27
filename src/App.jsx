@@ -8,7 +8,7 @@ green:"#00a884",orange:"#ef6c00",yellow:"#c8920a",
 };
 
 const ADMIN_PIN    = "A2030";
-const VERSION = "v2026.12.26-T";
+const VERSION = "v2026.12.27-A";
 const VENDEDOR_PIN = "N2030";
 const ENTRADAS_PIN = "E2030";
 const MERCH_PIN = "M2030";
@@ -1075,7 +1075,7 @@ const _fmtF=(ini,fin)=>{try{var mm=["ene","feb","mar","abr","may","jun","jul","a
 const fmtMon2=(n,m)=>(m==="USD"?"USD ":"$ ")+Math.round(n||0).toLocaleString("es-AR");
 const cargar=async()=>{
  try{
-   const res=await fetch(SHEETS_URL+"?tipo=inscripciones&t="+Date.now());
+   const res=await fetch(withKey(SHEETS_URL+"?tipo=inscripciones&t="+Date.now()));
    const json=await res.json();
    const arr=Array.isArray(json)?json:(json.inscripciones||json.data||[]);
    setData(arr);setTs(new Date());setEstado(arr.length?"ok":"vacio");
@@ -1799,7 +1799,7 @@ useEffect(()=>{if(eventoActivo)setSub(s=>s==="rapido"?s:eventoActivo);},[eventoA
 // Ronda 17: pilotos inscritos (preinscritos) para «⚡ Rápido», leídos igual que en el cierre del día; se refresca cada minuto mientras está abierta.
 const [rapInsc,setRapInsc]=useState(null);
 const [rapHora,setRapHora]=useState("");
-useEffect(()=>{if(sub!=="rapido")return;let vivo=true;const cargar=async()=>{try{const r=await fetch(SHEETS_URL+"?tipo=inscripciones&t="+Date.now());const j=await r.json();const arr=Array.isArray(j)?j:(j.inscripciones||j.data||[]);if(vivo){setRapInsc(Array.isArray(arr)?arr:[]);setRapHora(new Date().toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit"}));}}catch(e){if(vivo)setRapInsc(x=>x||[]);}};cargar();const id=setInterval(()=>{if(!document.hidden)cargar();},60000);return()=>{vivo=false;clearInterval(id);};},[sub]);
+useEffect(()=>{if(sub!=="rapido")return;let vivo=true;const cargar=async()=>{try{const r=await fetch(withKey(SHEETS_URL+"?tipo=inscripciones&t="+Date.now()));const j=await r.json();const arr=Array.isArray(j)?j:(j.inscripciones||j.data||[]);if(vivo){setRapInsc(Array.isArray(arr)?arr:[]);setRapHora(new Date().toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit"}));}}catch(e){if(vivo)setRapInsc(x=>x||[]);}};cargar();const id=setInterval(()=>{if(!document.hidden)cargar();},60000);return()=>{vivo=false;clearInterval(id);};},[sub]);
 const [cartolaPaste,setCartolaPaste]=useState("");
 const tc=adm.tc||1400;
 // TC POR FECHA: cada fecha puede tener su propio dólar (f.tc). Si no lo tiene, usa el general.
@@ -3465,7 +3465,7 @@ const cerrarDia=async(abiertasHoy,vendedorLabel,fechaDia)=>{
  const tot={};let units=0;const metodos={};
  abiertasHoy.forEach(v=>{units+=v.total_unidades||0;getPagos(v).forEach(p=>{const k=p.metodo||"otro";if(k!=="pendiente")tot[p.moneda]=(tot[p.moneda]||0)+p.monto;if(!metodos[k])metodos[k]={usd:0,ars:0,cnt:0};if(p.moneda==="USD")metodos[k].usd+=p.monto;else metodos[k].ars+=p.monto;metodos[k].cnt++;});});
  let inscritos=0;
- try{const r=await fetch(SHEETS_URL+"?tipo=inscripciones&t="+Date.now());const j=await r.json();const arr=Array.isArray(j)?j:(j.inscripciones||j.data||[]);inscritos=inscDeFecha(arr,eventoActivo).length;}catch(e){}
+ try{const r=await fetch(withKey(SHEETS_URL+"?tipo=inscripciones&t="+Date.now()));const j=await r.json();const arr=Array.isArray(j)?j:(j.inscripciones||j.data||[]);inscritos=inscDeFecha(arr,eventoActivo).length;}catch(e){}
  const evx=CIRCUITOS_BASE.find(c=>c.id===eventoActivo);
  const cierre={id:Date.now(),fecha:fechaDia||HOY,hora:new Date().toLocaleTimeString("es-AR"),evento:evx?evx.nombre:eventoActivo,circ_id:eventoActivo,vendedor:vendedorLabel||(isAdmin?"Administración":"Francisca"),totales:tot,unidades:units,numVentas:abiertasHoy.length,metodos,inscritos,ids:abiertasHoy.map(v=>v.id)};
  setCierresDia([cierre,...cierresDia]);
@@ -3483,7 +3483,7 @@ const cerrarEvento=async(targetId)=>{
  const tot={};let units=0;const metodos={};
  abiertas.forEach(v=>{if(v.tipo_venta==="licencia")return;units+=v.total_unidades||0;getPagos(v).forEach(p=>{const k=p.metodo||"otro";if(k!=="pendiente")tot[p.moneda]=(tot[p.moneda]||0)+p.monto;if(!metodos[k])metodos[k]={usd:0,ars:0,cnt:0};if(p.moneda==="USD")metodos[k].usd+=p.monto;else metodos[k].ars+=p.monto;metodos[k].cnt++;});});
  let inscritos=0;
- try{const r=await fetch(SHEETS_URL+"?tipo=inscripciones&t="+Date.now());const j=await r.json();const arr=Array.isArray(j)?j:(j.inscripciones||j.data||[]);inscritos=(tempDeId(tid)>=2027?inscDeFecha(arr,tid):arr.filter(p=>(p.circ_id===tid)||(evx&&p.circuito===nombre))).length;}catch(e){}
+ try{const r=await fetch(withKey(SHEETS_URL+"?tipo=inscripciones&t="+Date.now()));const j=await r.json();const arr=Array.isArray(j)?j:(j.inscripciones||j.data||[]);inscritos=(tempDeId(tid)>=2027?inscDeFecha(arr,tid):arr.filter(p=>(p.circ_id===tid)||(evx&&p.circuito===nombre))).length;}catch(e){}
  const cierre={id:Date.now(),fecha:HOY,hora:new Date().toLocaleTimeString("es-AR"),evento:nombre,circ_id:tid,vendedor:isAdmin?"Administración":"Francisca",tipo:"evento",totales:tot,unidades:units,numVentas:abiertas.length,metodos,inscritos,ids:abiertas.map(v=>v.id)};
  setCierresDia([cierre,...cierresDia]);
  syncSheets("cierre_dia",{cierre});
