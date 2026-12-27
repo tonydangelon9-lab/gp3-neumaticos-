@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Control de Acceso — GP3 CAV 2026</title>
+<title>Control de Acceso — GP3 CAV</title>
 <link rel="icon" type="image/png" href="https://gp3sports.vercel.app/gp3-logo.png">
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <style>
@@ -36,6 +36,9 @@
   #result.ya .big{color:var(--warn)}
   #result.no{background:rgba(232,0,29,.15);border:1px solid var(--err);color:#ffcdd2}
   #result.no .big{color:var(--err)}
+  #result.pend{background:rgba(255,122,0,.18);border:1px solid #ff7a00;color:#ffd9b8}
+  #result.pend .big{color:#ff7a00}
+  #result .aviso{font-size:15px;font-weight:800;margin-top:10px}
   #next{display:none;margin:16px auto 0}
   .scanning{color:#9a9ab0;font-size:13px;text-align:center;margin-top:12px}
   .small{font-size:12px;color:#6a6a7a;text-align:center;margin-top:22px}
@@ -54,23 +57,24 @@
     <input id="pin" type="tel" inputmode="numeric" maxlength="8" placeholder="PIN" autocomplete="off">
     <div class="err" id="pinErr"></div>
     <button id="pinBtn">Entrar</button>
-    <div class="hint">Ingresá el PIN que te dio la organización.</div>
+    <div class="hint">Ingresa el PIN que te dio la organización.</div>
   </div>
 
   <div id="scanView">
     <div id="reader"></div>
-    <div class="scanning" id="scanMsg">Apuntá la cámara al QR del pase…</div>
+    <div class="scanning" id="scanMsg">Apunta la cámara al QR del pase…</div>
     <div id="result">
       <div class="big" id="rBig"></div>
       <div class="nm" id="rNom"></div>
       <div class="tp" id="rTipo"></div>
       <div class="meta" id="rMeta"></div>
+      <div class="aviso" id="rAviso" style="display:none"></div>
     </div>
     <button class="btn" id="next">Escanear siguiente</button>
     <a class="logout" id="logout">Salir</a>
   </div>
 
-  <div class="small">GP3 Sports LATAM · CAV 2026</div>
+  <div class="small">GP3 Sports LATAM · CAV</div>
 </div>
 
 <script>
@@ -100,7 +104,7 @@
         document.getElementById('pinErr').textContent = "";
         startScanner();
       })
-      .catch(function(){ document.getElementById('pinErr').textContent = "Sin conexión. Reintentá."; });
+      .catch(function(){ document.getElementById('pinErr').textContent = "Sin conexión. Reintenta."; });
   }
 
   function startScanner(){
@@ -110,7 +114,7 @@
     qr.start({ facingMode: "environment" },
       { fps: 10, qrbox: { width: 230, height: 230 } },
       onScan, function(){})
-      .catch(function(err){ document.getElementById('scanMsg').textContent = "No pude abrir la cámara. Dale permiso e recargá."; });
+      .catch(function(err){ document.getElementById('scanMsg').textContent = "No se pudo abrir la cámara. Da permiso a la cámara y recarga la página."; });
   }
 
   function onScan(text){
@@ -134,12 +138,25 @@
     nom.textContent = d.nombre || "";
     tp.textContent = d.tipo || "";
     meta.textContent = "";
-    if(d.estado === "ok"){
+    var av = document.getElementById('rAviso'); av.textContent = ""; av.style.display = "none";
+    if(d.estado === "ok" && d.pago === "pendiente"){
+      el.classList.add('pend'); big.textContent = "✓ ENTRA · PAGO PENDIENTE";
+      meta.textContent = "Ingreso registrado " + (d.ingreso||"");
+      av.textContent = d.aviso || "Debe pagar la inscripción en caja"; av.style.display = "block";
+    } else if(d.estado === "ok"){
       el.classList.add('ok'); big.textContent = "✓ VÁLIDO";
       meta.textContent = "Ingreso registrado " + (d.ingreso||"");
     } else if(d.estado === "ya"){
       el.classList.add('ya'); big.textContent = "⚠ YA INGRESÓ";
       meta.textContent = "Registrado: " + (d.ingreso||"");
+      if(d.pago === "pendiente"){ av.textContent = d.aviso || "Pago pendiente"; av.style.display = "block"; }
+    } else if(d.estado === "bloqueado"){
+      el.classList.add('no'); big.textContent = "✗ BLOQUEADO";
+      meta.textContent = d.detalle || "";
+      av.textContent = d.msg || "Pasar por caja"; av.style.display = "block";
+    } else if(d.estado === "vencido"){
+      el.classList.add('no'); big.textContent = "✗ " + (d.msg || "PASE VENCIDO").toUpperCase();
+      meta.textContent = d.detalle || "";
     } else if(d.estado === "noexiste"){
       el.classList.add('no'); big.textContent = "✗ NO VÁLIDO";
       nom.textContent = ""; tp.textContent = "";
@@ -148,7 +165,7 @@
       el.classList.add('no'); big.textContent = "PIN inválido";
     } else {
       el.classList.add('no'); big.textContent = "Error";
-      meta.textContent = d.msg || "Reintentá";
+      meta.textContent = d.msg || "Reintenta";
     }
     document.getElementById('scanMsg').style.display = 'none';
     document.getElementById('next').style.display = 'block';
@@ -158,7 +175,7 @@
     document.getElementById('result').style.display = 'none';
     document.getElementById('next').style.display = 'none';
     document.getElementById('scanMsg').style.display = 'block';
-    document.getElementById('scanMsg').textContent = "Apuntá la cámara al QR del pase…";
+    document.getElementById('scanMsg').textContent = "Apunta la cámara al QR del pase…";
     busy = false;
   };
 

@@ -174,7 +174,7 @@ async function cargar(manual){
    }
    VENTAS=ventas;
    // ---- inscripciones (preinscriptos) ----
-   try{const ri=await fetch(SHEETS_URL+"?tipo=inscripciones&t="+Date.now());const ji=await ri.json();const arr=Array.isArray(ji)?ji:(ji.inscripciones||ji.data||[]);LAST_INSC=arr;}catch(e){LAST_INSC=[];}
+   try{const ri=await fetch(SHEETS_URL+"?tipo=ocupados&t="+Date.now());const ji=await ri.json();const arr=Array.isArray(ji)?ji:(ji.ocupados||ji.inscripciones||ji.data||[]);LAST_INSC=arr;}catch(e){LAST_INSC=[];}
    render();
    document.getElementById("offline").style.display="none";
    document.getElementById("updTxt").textContent="Actualizado "+new Date().toLocaleTimeString("es-AR");
