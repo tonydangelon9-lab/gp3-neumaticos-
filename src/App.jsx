@@ -8,7 +8,7 @@ green:"#00a884",orange:"#ef6c00",yellow:"#c8920a",
 };
 
 const ADMIN_PIN    = "A2030";
-const VERSION = "v2026.12.21-U";
+const VERSION = "v2026.12.26-T";
 const VENDEDOR_PIN = "N2030";
 const ENTRADAS_PIN = "E2030";
 const MERCH_PIN = "M2030";
@@ -4174,6 +4174,13 @@ if(!modo)return(
          <Btn full color={a.col} onClick={()=>entrar(a)} style={{marginTop:"auto"}}>INGRESAR</Btn>
        </div>
      ));})()}
+     {(!APP_ENTRADA||verTodos)&&(<div className="anim-in" style={{background:C.dark3,border:`1px solid ${C.border}`,borderRadius:14,padding:22,textAlign:"center",borderTop:`3px solid #E67E22`,display:"flex",flexDirection:"column"}}>
+       <div style={{fontSize:30,marginBottom:8}}>🔧</div>
+       <div style={{fontFamily:"'Barlow Condensed',sans-serif",fontSize:18,fontWeight:900,color:C.text,letterSpacing:1,marginBottom:3}}>MODO TÉCNICA</div>
+       <div style={{fontSize:11,color:C.gray,marginBottom:12,minHeight:30}}>Revisión técnica del comisario: fichas, fotos y resultado</div>
+       <Btn full color={"#E67E22"} onClick={()=>{window.location.href="/tecnica-cav.html";}} style={{marginTop:"auto"}}>INGRESAR</Btn>
+       <div style={{fontSize:9.5,color:C.gray2,marginTop:8,letterSpacing:.5}}>El PIN se pide en la página y se verifica en el servidor 🔒</div>
+     </div>)}
      {(!APP_ENTRADA||verTodos)&&(()=>{const entrarPres=()=>{if(String(pinPresentacion||"").trim().toUpperCase()===PRESENTACION_PIN){setPinPresentacion("");setPinErrorPresentacion(false);window.open("https://gp3sports.lat/presentaciones.html?k=PRESENTA2026","_blank");}else{setPinErrorPresentacion(true);}};
      return(
      <div className="anim-in" style={{background:C.dark3,border:`1px solid ${C.border}`,borderRadius:14,padding:22,textAlign:"center",borderTop:`3px solid #6CACE4`,display:"flex",flexDirection:"column"}}>
