@@ -42,6 +42,15 @@
   #next{display:none;margin:16px auto 0}
   .scanning{color:#9a9ab0;font-size:13px;text-align:center;margin-top:12px}
   .small{font-size:12px;color:#6a6a7a;text-align:center;margin-top:22px}
+  /* Pistola / PDA o código escrito (v2026.12.28) */
+  #manual{margin-top:14px;background:#15151d;border:1px solid #23232e;border-radius:14px;padding:12px}
+  #manual label{display:block;font-size:12px;color:#9a9ab0;letter-spacing:1px;text-transform:uppercase;margin-bottom:8px}
+  #manual .fila{display:flex;gap:8px}
+  #codigoManual{flex:1;min-width:0;font-size:18px;padding:11px 12px;border-radius:10px;border:1px solid #33333f;background:#0f0f15;color:#fff;outline:none;letter-spacing:1px}
+  #codigoManual:focus{border-color:var(--red)}
+  #btnManual{background:var(--red);color:#fff;border:none;border-radius:10px;padding:0 16px;font-size:15px;font-weight:700;cursor:pointer}
+  #avisoManual{display:none;margin-top:8px;font-size:13px;font-weight:700;color:#ffb74d}
+  .modo{display:block;text-align:center;margin-top:10px;font-size:13px;color:#9a9ab0;text-decoration:underline;cursor:pointer}
   a.logout{color:#6a6a7a;font-size:12px;display:block;text-align:center;margin-top:18px;text-decoration:underline}
 </style>
 </head>
@@ -71,6 +80,15 @@
       <div class="aviso" id="rAviso" style="display:none"></div>
     </div>
     <button class="btn" id="next">Escanear siguiente</button>
+    <div id="manual">
+      <label for="codigoManual">Pistola lectora o código escrito</label>
+      <div class="fila">
+        <input id="codigoManual" type="text" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="Escanea o escribe el código">
+        <button id="btnManual" type="button">Validar</button>
+      </div>
+      <div id="avisoManual"></div>
+      <a class="modo" id="modoPistola">Usar solo pistola (apagar cámara)</a>
+    </div>
     <a class="logout" id="logout">Salir</a>
   </div>
 
@@ -110,11 +128,18 @@
   function startScanner(){
     pinView.style.display = 'none';
     scanView.style.display = 'block';
-    qr = new Html5Qrcode("reader");
+    arrancarCamara();
+  }
+
+  function arrancarCamara(){
+    if(!qr) qr = new Html5Qrcode("reader");
+    try{
     qr.start({ facingMode: "environment" },
       { fps: 10, qrbox: { width: 230, height: 230 } },
       onScan, function(){})
-      .catch(function(err){ document.getElementById('scanMsg').textContent = "No se pudo abrir la cámara. Da permiso a la cámara y recarga la página."; });
+      .then(function(){ if(modoPistola) parada = apagarCamara(); })   // si terminó de arrancar estando en modo pistola, se apaga
+      .catch(function(err){ document.getElementById('scanMsg').textContent = "No se pudo abrir la cámara. Usa la pistola o escribe el código abajo (o da permiso a la cámara y recarga la página)."; try{ document.getElementById('codigoManual').focus(); }catch(e){} });
+    }catch(e){}
   }
 
   function onScan(text){
@@ -175,13 +200,83 @@
     document.getElementById('result').style.display = 'none';
     document.getElementById('next').style.display = 'none';
     document.getElementById('scanMsg').style.display = 'block';
-    document.getElementById('scanMsg').textContent = "Apunta la cámara al QR del pase…";
+    document.getElementById('scanMsg').textContent = (typeof modoPistola !== 'undefined' && modoPistola) ? "Modo pistola: escanea el QR con la pistola." : "Apunta la cámara al QR del pase…";
     busy = false;
+    if(typeof modoPistola !== 'undefined' && modoPistola) document.getElementById('codigoManual').focus();
   };
+
+  // ---- Pistola / PDA o código escrito (v2026.12.28) ----
+  // Las pistolas y PDA escriben el código y mandan Enter, como un teclado.
+  var modoPistola = false, parada = null;
+  var campo = document.getElementById('codigoManual');
+  function limpiarResultado(){
+    document.getElementById('result').style.display = 'none';
+    document.getElementById('next').style.display = 'none';
+    document.getElementById('scanMsg').style.display = 'block';
+    busy = false;
+  }
+  var ultimoManual = '', ultimoManualT = 0, avisoM = document.getElementById('avisoManual');
+  function avisar(txt){ avisoM.textContent = txt || ''; avisoM.style.display = txt ? 'block' : 'none'; }
+  function validarManual(){
+    if(modoPistola) setTimeout(function(){ campo.focus(); }, 50);  // la pistola siempre necesita el foco en el campo
+    var t = (campo.value || '').replace(/[\r\n\t]/g, '').trim();
+    t = t.replace(/['\u00B4\u2019\u2018`]/g, '-');  // pistola en teclado inglés con equipo en español: el guion llega como apóstrofo
+    campo.value = '';
+    if(!t) return;
+    var ahora = Date.now();
+    if(t.toUpperCase() === ultimoManual && ahora - ultimoManualT < 3000 && document.getElementById('rBig').textContent !== 'Error') return;  // doble lectura de la pistola
+    if(busy && document.getElementById('result').style.display !== 'block'){  // ya hay una consulta en curso
+      campo.value = t; campo.select();   // no se pierde: queda marcado; la próxima lectura lo reemplaza
+      avisar("Espera el resultado anterior y vuelve a escanear (o presiona Validar).");
+      if(navigator.vibrate) navigator.vibrate([80,60,80]);
+      return;
+    }
+    ultimoManual = t.toUpperCase(); ultimoManualT = ahora;
+    avisar('');
+    limpiarResultado();
+    onScan(t);
+  }
+  campo.addEventListener('keydown', function(e){
+    if(e.key === 'Enter' || e.keyCode === 13 || (e.key === 'Tab' && campo.value.trim())){ e.preventDefault(); validarManual(); }
+  });
+  document.getElementById('btnManual').onclick = validarManual;
+  // Apaga la cámara aunque todavía esté arrancando (html5-qrcode lanza error si se detiene antes de tiempo).
+  var genCam = 0;   // cada cambio de modo invalida los intentos anteriores
+  function apagarCamara(){
+    var g = ++genCam;
+    return new Promise(function(listo){
+      var n = 0;
+      (function intento(){
+        if(g !== genCam){ listo(); return; }   // hubo otro cambio de modo: este intento ya no manda
+        try{ qr.stop().then(listo, listo); }
+        catch(e){ if(++n < 30 && modoPistola) setTimeout(intento, 1000); else listo(); }
+      })();
+    });
+  }
+  document.getElementById('modoPistola').onclick = function(){
+    modoPistola = !modoPistola;
+    if(modoPistola){
+      if(qr){ parada = apagarCamara(); }
+      document.getElementById('reader').style.display = 'none';
+      document.getElementById('scanMsg').textContent = "Modo pistola: escanea el QR con la pistola.";
+      this.textContent = "Volver a usar la cámara";
+      campo.focus();
+    } else {
+      document.getElementById('reader').style.display = '';
+      this.textContent = "Usar solo pistola (apagar cámara)";
+      document.getElementById('scanMsg').textContent = "Apunta la cámara al QR del pase…";
+      var g = ++genCam;
+      Promise.resolve(parada).then(function(){ if(g === genCam && !modoPistola) arrancarCamara(); });
+    }
+  };
+  // En modo pistola el cursor vuelve solo al campo (la pistola necesita el foco).
+  document.addEventListener('click', function(e){
+    if(modoPistola && e.target !== campo && !(e.target.closest && e.target.closest('a,button'))) campo.focus();
+  });
 
   document.getElementById('logout').onclick = function(){
     try{ localStorage.removeItem('gp3_pin'); }catch(e){}
-    if(qr){ qr.stop().catch(function(){}); }
+    if(qr){ try{ qr.stop().catch(function(){}); }catch(e){} }
     location.reload();
   };
 </script>
