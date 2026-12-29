@@ -8,7 +8,7 @@ green:"#00a884",orange:"#ef6c00",yellow:"#c8920a",
 };
 
 const ADMIN_PIN    = "A2030";
-const VERSION = "v2026.12.27-H";
+const VERSION = "v2026.12.29-A";
 const VENDEDOR_PIN = "N2030";
 const ENTRADAS_PIN = "E2030";
 const MERCH_PIN = "M2030";
@@ -4227,6 +4227,13 @@ if(!modo)return(
        {m4.err&&<div style={{fontSize:11,color:C.red,marginBottom:8,fontWeight:600}}>{m4.err}</div>}
        <Btn full color={"#3E86C6"} onClick={m4Entrar} style={{marginTop:"auto"}}>{m4.cargando?"VERIFICANDO…":"INGRESAR"}</Btn>
        <div style={{fontSize:9.5,color:C.gray2,marginTop:8,letterSpacing:.5}}>PIN verificado en el servidor 🔒</div>
+     </div>)}
+     {(!APP_ENTRADA||verTodos)&&(<div className="anim-in" style={{background:C.dark3,border:`1px solid ${C.border}`,borderRadius:14,padding:22,textAlign:"center",borderTop:`3px solid #8A1FE0`,display:"flex",flexDirection:"column"}}>
+       <div style={{fontSize:30,marginBottom:8}}>🛠️</div>
+       <div style={{fontFamily:"'Barlow Condensed',sans-serif",fontSize:18,fontWeight:900,color:C.text,letterSpacing:1,marginBottom:3}}>MODO MOTO4 TÉCNICA</div>
+       <div style={{fontSize:11,color:C.gray,marginBottom:12,minHeight:30}}>Motos Honda NSF250R: mantención, tandas, bodega y caídas</div>
+       <Btn full color={"#8A1FE0"} onClick={()=>{window.location.href="/tecnica";}} style={{marginTop:"auto"}}>INGRESAR</Btn>
+       <div style={{fontSize:9.5,color:C.gray2,marginTop:8,letterSpacing:.5}}>La clave se pide en la página y se verifica en el servidor 🔒</div>
      </div>)}
    </div>)}
    {APP_ENTRADA&&!verTodos&&mostrarAccesos&&(<button onClick={()=>setVerTodos(true)} style={{background:"transparent",border:"none",color:C.gray,fontSize:12,textDecoration:"underline",cursor:"pointer",padding:4}}>Ver todos los accesos</button>)}
