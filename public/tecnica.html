@@ -283,6 +283,57 @@ const kmTanda = t => { const L=largo(t.eventoId); const v=num(t.vueltas); return
 const kmMoto = m => (num(m.kmInicial)||0) + D.tandas.filter(t=>t.motoId===m.id).reduce((s,t)=>s+(kmTanda(t)||0),0);
 const kmMotor = e => (num(e.kmInicial)||0) + D.tandas.filter(t=>t.motorId===e.id).reduce((s,t)=>s+(kmTanda(t)||0),0);
 const motorDe = m => byId('motores', m.motorId);
+// Km hasta el final de un día: una mantención con fecha pasada no debe llevar los km de hoy
+const kmMotoAl = (m,f) => (num(m.kmInicial)||0) + D.tandas.filter(t=>t.motoId===m.id&&String(t.fecha||'')<=String(f)).reduce((s,t)=>s+(kmTanda(t)||0),0);
+const kmMotorAl = (e,f) => (num(e.kmInicial)||0) + D.tandas.filter(t=>t.motorId===e.id&&String(t.fecha||'')<=String(f)).reduce((s,t)=>s+(kmTanda(t)||0),0);
+// Qué puntos de la pauta equivalen a un trabajo del plan. Solo cuenta si están TODOS en «Sí».
+// Motor que tenía la moto en una fecha: motorHist guarda cada motor que salió y el día del cambio
+const motorEnFecha = (m,f) => { const x=(m.motorHist||[]).slice().sort((a,b)=>String(a.hasta).localeCompare(String(b.hasta))).find(z=>String(f)<String(z.hasta)); return x?x.motorId:m.motorId; };
+const diasEntre = (a,b) => Math.round((Date.parse(a+'T12:00:00Z')-Date.parse(b+'T12:00:00Z'))/86400000);
+const masDias = (f,n) => new Date(Date.parse(f+'T12:00:00Z')+n*86400000).toISOString().slice(0,10);
+// Al editar un registro se conserva su motor; si hubo cambios de motor, manda la fecha (el mismo día del cambio es ambiguo: se conserva)
+const motorAlEditar = (m,f,prev) => prev&&(!(m.motorHist||[]).length||m.motorHist.some(z=>z.hasta===f)) ? prev : motorEnFecha(m,f);
+// Evento que corresponde a una fecha (de 3 días antes a 5 después del inicio); si no hay, se elige a mano
+const eventoCercano = f => { if(!FECHA.test(String(f||''))) return ''; const x=D.eventos.filter(e=>FECHA.test(String(e.fecha||''))).map(e=>({e,d:diasEntre(f,e.fecha)})).filter(z=>z.d>=-3&&z.d<=5).sort((a,b)=>Math.abs(a.d)-Math.abs(b.d))[0]; return x?x.e.id:''; };
+const optsEv = (sel,vacio) => `<option value="">${h(vacio)}</option>`+D.eventos.slice().sort((a,b)=>String(a.fecha).localeCompare(String(b.fecha))).map(e=>`<option value="${h(e.id)}" ${sel===e.id?'selected':''}>${h(e.nombre)}</option>`).join('');
+function ligarEvento(f,e){ let toco=false; const pon=()=>{ if(!toco) e.value=eventoCercano(f.value); }; e.addEventListener('change',()=>{ toco=true; }); f.addEventListener('change',pon); pon(); }
+const evLejos = (id,f) => { const e=byId('eventos',id); if(!e||!FECHA.test(String(e.fecha||''))) return null; const d=diasEntre(f,e.fecha); return d>=-3&&d<=7?null:{k:'ev'+id+f,t:`La fecha ${fdia(f)} no calza con «${e.nombre}», que parte el ${fdia(e.fecha)}.`,si:'Sí, el evento es correcto'}; };
+// Avisos dentro del formulario: con «si» piden confirmar; sin «si» no dejan guardar
+function exige(form, lista){
+  const q=lista.filter(Boolean); const cajas=()=>[...form.querySelectorAll('.exige')]; cajas().forEach(d=>{ if(!q.some(x=>x.k===d.dataset.k)) d.remove(); });
+  let falta=null; const bp=form.querySelector('button.p:not(.s)'); const antes=bp.parentElement===form?bp:bp.closest('.row');
+  q.forEach(x=>{ let d=cajas().find(y=>y.dataset.k===x.k); const nuevo=!d; if(!d){ d=document.createElement('div'); d.className='banner exige'; d.dataset.k=x.k; d.style.cssText='border-color:var(--crit)'; d.innerHTML=`<div><b>${h(x.t)}</b>${x.si?`<label style="display:flex;gap:8px;align-items:center;margin-top:6px"><input type="checkbox" style="width:22px;min-height:22px"> ${h(x.si)}</label>`:''}</div>`; antes.before(d); }
+    if(x.opcional?nuevo:(!x.si||!d.querySelector('input').checked)) falta=falta||d; });
+  if(falta){ falta.scrollIntoView({block:'center'}); toast('Revisa el aviso antes de guardar'); return false; } return true;
+}
+const dupMant = (motoId,f,items,menos) => items.filter(i=>D.mantenciones.some(x=>x.motoId===motoId&&x.fecha===f&&(x.items||[]).includes(i)&&!menos.includes(x.id))).map(i=>({k:'dup'+motoId+i+f,t:`Ya hay «${(byId('plan',i)||{}).item||i}» registrado ese día en esta moto.`,si:'Sí, fue un segundo trabajo'}));
+const dijoSi = (form,k) => { const d=[...form.querySelectorAll('.exige')].find(x=>x.dataset.k===k); return !!(d&&d.querySelector('input')&&d.querySelector('input').checked); };
+// Lluvia el mismo día del cambio: solo se apaga si Alex confirma que el cambio fue después de esas tandas
+const lluviaDia = (motoId,f,items) => items.some(i=>(byId('plan',i)||{}).lluvia) ? D.tandas.filter(t=>t.motoId===motoId&&t.condicion==='Lluvia'&&t.fecha===f).map(t=>String(t.editado||'')).sort().pop()||null : null;
+const pregLluvia = ts => ts?{k:'lluvia'+ts,opcional:true,t:'Ese día la moto corrió con lluvia. ¿El líquido de frenos se cambió después de la última tanda con lluvia?',si:'Sí, se cambió después. Si no lo marcas, el aviso sigue encendido.'}:null;
+const esKm = i => (byId('plan',i)||{}).tipo==='km'; const esMot = i => (byId('plan',i)||{}).aplica==='motor';
+const caidasPend = m => D.caidas.filter(c=>c.motoId===m.id&&!c.revisadaTecnica);
+const sinContar = r => !!(r.recibido&&r.recibido.EMB008) && !D.movimientos.some(x=>x.parte===r.parte&&x.bodega==='CL'&&/^Conteo/.test(String(x.tipo||'')));
+const PAUTA_PLAN = [['P01',['m01','m02','m05','m06']],['P02',['m16']],['P04',['m11','m12','m13'],true]]; // true: es una revisión; si hay una observación, decide Alex
+const PAUTA_REVISION = ['m10','m11','m12','m13','m14','m15','m18','m20'];
+function pautaPlan(p){ // {si: trabajos completos, medias: empezados pero incompletos, duda: Alex decide}
+  const v=k=>((p.items||{})[k]||{}).v; const o={si:[],medias:[],duda:[]};
+  PAUTA_PLAN.forEach(([id,ks,rev])=>{ if(!byId('plan',id)) return; const n=ks.filter(k=>v(k)==='si').length; if(n===ks.length) (rev&&ks.some(k=>((p.items||{})[k]||{}).o)?o.duda:o.si).push(id); else if(n&&id==='P01') o.medias.push({id,faltan:ks.filter(k=>v(k)!=='si')}); });
+  if(v('m10')==='si'&&byId('plan','P06')) o.duda.push('P06');
+  return o;
+}
+const mantDePauta = p => D.mantenciones.filter(x=>x.pautaId===p.id);
+const obsPauta = p => PAUTA_ITEMS.map(([k,n])=>{ const x=(p.items||{})[k]||{}; return x.o||x.v==='no'?{k,txt:n+(x.v==='no'?': No':'')+(x.o?' — '+x.o:''),aviso:!!x.o||PAUTA_REVISION.includes(k)}:null; }).filter(Boolean).concat(PRECINTO_ITEMS.filter(([k])=>(p.precinto||{})[k]==='no').map(([k,n])=>({k,txt:'Precinto · '+n+': No',aviso:false})));
+// Leída: vale para esa edición de la pauta y para los trabajos que Alex decidió no pasar; un corte posterior vuelve a avisar
+const pautaLeida = p => { const v=ajuste('LEIDA_'+p.id); if(!v) return false; const [ed,no]=String(v).split('|'); return ed===String(p.editado||'')&&faltanDePauta(mantDePauta(p)).every(i=>(no||'').split(',').includes(i)); };
+// Trabajos que Alex confirmó y que no alcanzaron a guardarse (o cuyo registro se borró)
+const faltanDePauta = hs => hs.length ? (hs[0].itemsPauta||[]).filter(i=>hs.every(x=>(x.itemsPauta||[]).includes(i))&&!hs.some(x=>(x.items||[]).includes(i))) : [];
+function estadoPauta(p){ // solo para el encargado
+  const hs=mantDePauta(p); if(hs.length) return pautaLeida(p)?'ok':faltanDePauta(hs).length?'falta':(hs.some(x=>String(p.editado||'')<=String(x.editado||'')))?'ok':'cambio';
+  if(pautaLeida(p)) return 'leida'; const q=pautaPlan(p); return q.si.length?'falta':(q.medias.length||q.duda.length||obsPauta(p).some(x=>x.aviso)||p.observaciones)?'revisar':'nada';
+}
+const pautasPorPasar = () => D.pautas.filter(p=>estadoPauta(p)==='falta');
+const pautasPorLeer = () => D.pautas.filter(p=>['revisar','cambio'].includes(estadoPauta(p)));
 const nombreMoto = m => m ? (m.numero ? '#'+m.numero : 'Moto '+String(m.flota).padStart(2,'0')) : '—';
 const etiquetaMoto = m => m ? nombreMoto(m) + (m.piloto ? ' · '+m.piloto : '') : '—';
 const eventosDeMoto = m => [...new Set(D.tandas.filter(t=>t.motoId===m.id).map(t=>t.eventoId))].map(id=>byId('eventos',id)).filter(Boolean).sort((a,b)=>String(a.fecha).localeCompare(String(b.fecha)));
@@ -297,7 +348,8 @@ function estadoItem(it, m){
   // ¿Se conoce la historia? Solo si Alex cargó los km de la planilla en papel (km inicial) de la moto o del motor.
   const conocida = (it.aplica==='motor' ? (e&&num(e.kmInicial)!=null) : num(m.kmInicial)!=null);
   // La lluvia obliga a cambiar el líquido de frenos aunque no se conozca la historia (manual, pág. 3-1)
-  const despues = t => !u || String(t.fecha||'') > String(u.fecha||'') || (String(t.fecha||'')===String(u.fecha||'') && String(t.editado||'') > String(u.editado||''));
+  const tl = u && it.lluvia ? D.mantenciones.filter(x=>x.motoId===m.id&&(x.items||[]).includes(it.id)&&x.fecha===u.fecha).map(x=>String(x.trasLluvia||'')).sort().pop() : '';
+  const despues = t => !u || String(t.fecha||'') > String(u.fecha||'') || (String(t.fecha||'')===String(u.fecha||'') && String(t.editado||'') > tl);
   const lluvia = it.lluvia && D.tandas.some(t=>t.motoId===m.id && t.condicion==='Lluvia' && despues(t));
   if(lluvia) return {st:'crit',txt:'Corrió con lluvia: cambiar',pct:100};
   if(!u && !conocida && it.tipo==='km'){
@@ -307,6 +359,7 @@ function estadoItem(it, m){
   }
   if(it.tipo==='km'){
     // Sin registro del último cambio, pero con km conocidos: se cuenta desde 0 km (lo más prudente: nunca esconde un vencimiento)
+    if(u && num(u.km)!=null && actual!=null && num(u.km)>actual+0.5) return {st:'crit', txt:`Km incoherentes: el último cambio dice ${km(num(u.km))} y el contador va en ${km(actual)}`, pct:100};
     const desde = u && u.km!=null ? actual - num(u.km) : actual;
     if(desde==null) return {st:'gray', txt:'Sin motor', faltan:null, pct:0};
     const faltan = it.km - desde; const pct = Math.min(100, Math.max(0, desde/it.km*100));
@@ -323,25 +376,27 @@ function estadoItem(it, m){
   const evs = eventosDeMoto(m);
   if(it.veces){ // dos cambios de aceite por evento: se mide en el último evento donde la moto corrió o tuvo mantención
     const conActividad = new Set(evs.map(x=>x.id).concat(D.mantenciones.filter(x=>x.motoId===m.id&&x.eventoId).map(x=>x.eventoId)));
-    const ult = D.eventos.filter(x=>conActividad.has(x.id)).sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha)))[0];
+    const tope = masDias(hoy(),3); // un evento futuro anotado por error no apaga el aviso
+    const ult = D.eventos.filter(x=>conActividad.has(x.id)&&String(x.fecha||'')<=tope).sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha)))[0];
     if(!ult) return {st:'gray',txt:'Sin eventos aún',pct:0};
-    const n = D.mantenciones.filter(x=>x.motoId===m.id && (x.items||[]).includes(it.id) && x.eventoId===ult.id).length;
+    const n = D.mantenciones.filter(x=>x.motoId===m.id && (x.items||[]).includes(it.id) && x.eventoId===ult.id && (!x.motorId||x.motorId===m.motorId)).length; // el aceite va con el motor: uno recién montado parte en cero
     return {st: n>=it.veces?'ok':n>0?'warn':'crit', txt:`${n} de ${it.veces} en ${ult.nombre}`, pct:n/it.veces*100};
   }
   if(it.primeroKm && !u){ const k=kmMoto(m); return k>=it.primeroKm?{st:'crit',txt:`Sin registro y ya lleva ${km(k)} (primer cambio a los ${it.primeroKm} km)`,pct:100}:{st:'gray',falta:true,txt:'Falta registrar el último cambio',pct:0}; }
-  const desdeEv = u ? evs.filter(ev=>String(ev.fecha)>String(u.fecha)).length : evs.length;
+  const desdeEv = u ? evs.filter(ev=>String(ev.fecha)>String(u.fecha)&&ev.id!==u.eventoId).length : evs.length;
   if(!u && desdeEv < it.cada) return {st:'gray', falta:true, txt: evs.length ? 'Falta registrar el último cambio' : 'Sin eventos aún', pct:0};
+  if(u && it.cada===1 && desdeEv===0) return {st:'ok',txt:'Hecho: toca en el próximo evento',pct:0};
   const faltan = it.cada - desdeEv;
-  return {st: faltan<=0?'crit':faltan===1?'warn':'ok', txt: (faltan<=0?'Toca en este evento':`Faltan ${faltan} evento${faltan>1?'s':''}`)+(u?'':' (sin registro del último cambio)'), pct:desdeEv/it.cada*100};
+  return {st: faltan<=0?'crit':faltan===1?'warn':'ok', txt: (faltan<=0?'Toca en este evento':`Falta${faltan>1?'n':''} ${faltan} evento${faltan>1?'s':''}`)+(u?'':' (sin registro del último cambio)'), pct:desdeEv/it.cada*100};
 }
 function porHacerLocal(m){ // copia de prueba: mismo resultado que el servidor, sin números de km
   return D.plan.map(it=>{ const e=estadoItem(it,m); if(e.st!=='crit'&&e.st!=='warn') return null;
-    let txt=e.txt; if(/^Corrió con lluvia/.test(txt)) txt='Corrió con lluvia: cambiar'; else if(it.tipo==='km'||/km/.test(txt)) txt=e.st==='crit'?'Toca ahora':'Toca pronto'; else if(it.tipo==='rodaje') txt='Toca rodaje: motor reconstruido'; else if(/^Faltan 1 evento/.test(txt)) txt='Toca en el próximo evento'; else if(/^Toca en este evento/.test(txt)) txt='Toca en este evento';
+    let txt=e.txt; if(/^Km incoherentes/.test(txt)) txt='Km por revisar: avisa a Alex'; else if(/^Corrió con lluvia/.test(txt)) txt='Corrió con lluvia: cambiar'; else if(it.tipo==='km'||/km/.test(txt)) txt=e.st==='crit'?'Toca ahora':'Toca pronto'; else if(it.tipo==='rodaje') txt='Toca rodaje: motor reconstruido'; else if(/^Falta 1 evento/.test(txt)) txt='Toca en el próximo evento'; else if(/^Toca en este evento/.test(txt)) txt='Toca en este evento';
     return {id:it.id,item:it.item,aviso:it.aviso||'',pagina:it.pag||'',st:e.st,txt}; }).filter(Boolean).sort((a,b)=>(a.st==='crit'?0:1)-(b.st==='crit'?0:1));
 }
 function alertas(m){ return D.plan.map(it=>({it, e:estadoItem(it,m)})).filter(x=>x.e.st==='crit'||x.e.st==='warn'); }
 function faltanDatos(m){ return D.plan.some(it=>estadoItem(it,m).falta); }
-function peor(m){ const a=alertas(m); return a.some(x=>x.e.st==='crit')?'crit':a.length?'warn':faltanDatos(m)?'gray':'ok'; }
+function peor(m){ const a=alertas(m); return caidasPend(m).length?'crit':a.some(x=>x.e.st==='crit')?'crit':a.length?'warn':faltanDatos(m)?'gray':'ok'; }
 const pill = (st,txt) => `<span class="pill ${st}">${st==='ok'?'●':st==='warn'?'▲':st==='crit'?'■':'○'} ${h(txt)}</span>`;
 // ======================= COSTO PUESTO EN CHILE =======================
 // Por embarque: pago al proveedor en pesos (CIF: repuestos + flete aéreo + seguro) + derechos + agencia + almacenaje + transporte + courier + otros.
@@ -407,7 +462,7 @@ function tarjetaMoto(m){
   const st = it ? estadoItem(it, m) : {pct:0};
   const p = peor(m); const al = alertas(m);
   return `<div class="card moto" tabindex="0" data-a="ficha" data-id="${h(m.id)}">
-   <div class="mh"><div><div class="num">${h(nombreMoto(m))}</div><div style="font-weight:600">${h(m.piloto||'Sin piloto asignado')}</div></div>${pill(p, p==='ok'?'Al día':p==='gray'?'Faltan datos':p==='warn'?al.length+' por venir'+(faltanDatos(m)?' · faltan datos':''):al.filter(x=>x.e.st==='crit').length+' vencido'+(al.filter(x=>x.e.st==='crit').length>1?'s':'')+(faltanDatos(m)?' · faltan datos':''))}</div>
+   <div class="mh"><div><div class="num">${h(nombreMoto(m))}</div><div style="font-weight:600">${h(m.piloto||'Sin piloto asignado')}</div></div>${pill(p, p==='ok'?'Al día':p==='gray'?'Faltan datos':caidasPend(m).length?'Revisar tras la caída':p==='warn'?al.length+' por venir'+(faltanDatos(m)?' · faltan datos':''):al.filter(x=>x.e.st==='crit').length+' vencido'+(al.filter(x=>x.e.st==='crit').length>1?'s':'')+(faltanDatos(m)?' · faltan datos':''))}</div>
    <div class="small mono" style="margin-top:6px">Chasis ${h(m.chasis)}</div>
    <div class="small">Motor ${h(e?e.numero:'—')} · ${km(kmE)}</div>
    <div class="bar ${st.st==='crit'?'c':st.st==='warn'?'w':''}"><i style="width:${st.pct||0}%"></i></div>
@@ -416,14 +471,19 @@ function tarjetaMoto(m){
 function vFlota(){
   const tot = D.motos.length, venc = D.motos.filter(m=>peor(m)==='crit').length, prox = D.motos.filter(m=>peor(m)==='warn').length;
   const kmT = D.tandas.reduce((s,t)=>s+(kmTanda(t)||0),0);
+  const sinKm = D.tandas.filter(t=>num(t.vueltas)>0&&largo(t.eventoId)==null); const usados = new Set(D.tandas.map(t=>(byId('eventos',t.eventoId)||{}).circuitoId)); const porConf = D.circuitos.filter(c=>usados.has(c.id)&&num(c.largoKm)!=null&&/confirmar/i.test(c.fuente||''));
   const sinNum = D.motos.filter(m=>!m.numero).length; const sinDatos = D.motos.filter(faltanDatos).length;
   return `<h1>Flota Moto4</h1><p class="lead">Las ${tot} Honda NSF250R con su chasis, su motor y lo que viene en mantención. Toca una moto para abrir su ficha.</p>
   <div class="grid g4" style="margin-bottom:14px">
-   <div class="card kpi"><div class="l">Motos con algo vencido</div><div class="v" style="color:var(--crit)">${venc}</div><div class="small">de ${tot}</div></div>
+   <div class="card kpi"><div class="l">Motos con algo vencido o por revisar</div><div class="v" style="color:var(--crit)">${venc}</div><div class="small">de ${tot}</div></div>
    <div class="card kpi"><div class="l">Motos con mantención próxima</div><div class="v" style="color:var(--warn)">${prox}</div><div class="small">dentro del 15 % del intervalo</div></div>
    <div class="card kpi"><div class="l">Km registrados en tandas</div><div class="v">${fmt(kmT)}</div><div class="small">${D.tandas.length} tandas</div></div>
    <div class="card kpi"><div class="l">Repuestos bajo mínimo</div><div class="v">${D.repuestos.filter(r=>num(r.minimo)>0&&stockTotal(r)<num(r.minimo)).length}</div><div class="small">${D.repuestos.length} repuestos en catálogo</div></div>
   </div>
+  ${pautasPorPasar().length?`<div class="banner"><span><b>${pautasPorPasar().length} pauta${pautasPorPasar().length===1?'':'s'} por pasar al plan.</b> El mecánico ya marcó el trabajo: revísalo y confírmalo para que se apague el aviso.</span><span class="sp"></span><button class="s" data-tab="pautas">Ver pautas</button></div>`:''}
+  ${pautasPorLeer().length?`<div class="banner" style="border-color:var(--warn);background:var(--warnbg)"><span><b>▲ ${pautasPorLeer().length} pauta${pautasPorLeer().length===1?'':'s'} por leer.</b> Tienen observaciones del mecánico, un trabajo incompleto o un cambio posterior.</span><span class="sp"></span><button class="s" data-tab="pautas">Ver pautas</button></div>`:''}
+  ${sinKm.length?`<div class="banner" style="border-color:var(--crit)"><span><b>■ ${sinKm.length} tanda${sinKm.length===1?' no suma':'s no suman'} km</b> porque falta el largo del circuito. Hasta que lo escribas, el plan no avanza con esas vueltas.</span><span class="sp"></span><button class="s" data-tab="eventos">Ver circuitos</button></div>`:''}
+  ${porConf.length?`<div class="banner" style="border-color:var(--warn);background:var(--warnbg)"><span><b>▲ Largo por confirmar:</b> ${h(porConf.map(c=>c.nombre).join(', '))}. Los km de esas tandas son aproximados.</span><span class="sp"></span><button class="s" data-tab="eventos">Ver circuitos</button></div>`:''}
   ${sinDatos?`<div class="banner" style="border-color:var(--line2);background:var(--graybg)"><span><b>${sinDatos} de ${tot} motos con datos faltantes.</b> Mientras Alex no cargue los km de la planilla en papel (de la moto y del motor) y el último cambio de cada ítem, esos ítems quedan en gris y la moto no se muestra «al día».</span></div>`:''}
   ${sinNum?`<div class="banner" style="border-color:var(--warn);background:var(--warnbg)"><span>${sinNum} motos sin número de carrera ni piloto. Los chasis vienen de la factura de Honda, ordenados por caja: Alex asigna cada uno en su ficha.</span></div>`:''}
   <div class="grid fleet">${D.motos.map(tarjetaMoto).join('')}</div>`;
@@ -445,6 +505,7 @@ function ficha(id){
     <div class="f"><label for="mCh">Número de chasis</label><input id="mCh" name="chasis" value="${h(m.chasis)}" class="mono"><div class="hint">Factura HRC-GP3-001, caja ${h(m.caja)}</div></div>
    </div>
    <div class="f"><label for="mNot">Notas</label><textarea id="mNot" name="notas">${h(m.notas)}</textarea></div>
+   <label style="display:flex;gap:8px;align-items:center;margin-bottom:10px"><input type="checkbox" name="datosOk" style="width:auto;min-height:0" ${m.datosOk?'checked':''}> Datos del piloto revisados (el piloto ya no los puede cambiar)</label>
    <div class="row"><button class="p" type="submit">Guardar ficha</button><span class="small">Km de la moto: <b>${km(kmMoto(m))}</b></span></div></form>
    <h3>Motor montado</h3>
    <div class="card"><div class="row"><div><b class="mono">${h(e?e.numero:'Sin motor')}</b><div class="small">${km(e?kmMotor(e):null)} · cambia de moto con el motor</div></div><span class="sp"></span><button class="s" data-a="cambiarMotor" data-id="${h(m.id)}">Cambiar motor</button></div></div>
@@ -457,7 +518,7 @@ function ficha(id){
    <h3>Mantenciones (${ms.length})</h3>${ms.length?`<div class="list">${ms.slice(0,15).map(x=>`<div><b>${fdia(x.fecha)}</b> · ${h((x.items||[]).map(i=>(byId('plan',i)||{}).item||i).join(' · '))}${x.km!=null?` <span class="small">a los ${km(num(x.km))}</span>`:''}<div class="small">${h(x.notas||'')}</div></div>`).join('')}</div>`:'<div class="empty">Sin mantenciones registradas.</div>'}
    <h3>Caídas (${cs.length})</h3>${cs.length?cs.map(c=>`<div class="row"><span>${fdia(c.fecha)} · ${h(c.curva||'')}</span>${pill(ESTADOS_CAIDA[c.estado||'reportada'][1],ESTADOS_CAIDA[c.estado||'reportada'][0])}<span class="sp"></span><b>${dinero(totalCaida(c),monedaCaida(c))}</b></div>`).join(''):'<div class="empty">Sin caídas.</div>'}
   `);
-  $('#fMoto').onsubmit = async ev => { ev.preventDefault(); const f=Object.fromEntries(new FormData(ev.target)); f.kmInicial=num(f.kmInicial); if(await guardar('motos',Object.assign({},m,f))){ toast('Ficha guardada'); cerrar(); render(); } };
+  $('#fMoto').onsubmit = async ev => { ev.preventDefault(); const fd=new FormData(ev.target); const f=Object.fromEntries(fd); f.datosOk=fd.has('datosOk'); f.kmInicial=num(f.kmInicial); if(await guardar('motos',Object.assign({},m,f))){ toast('Ficha guardada'); cerrar(); render(); } };
 }
 function vMotores(){
   const filas = D.motores.map(e=>{ const m=D.motos.find(x=>x.motorId===e.id); return {e,m,k:kmMotor(e)}; }).sort((a,b)=>b.k-a.k);
@@ -475,16 +536,26 @@ function editMotor(id){
 }
 function cambiarMotor(id){
   const m=byId('motos',id); const libres=D.motores.filter(e=>!D.motos.some(x=>x.motorId===e.id));
-  abrir('Cambiar motor de '+nombreMoto(m), `<p>Motor actual: <b class="mono">${h((motorDe(m)||{}).numero||'—')}</b>. El que sale queda como repuesto en la bodega que elijas.</p>
+  abrir('Cambiar motor de '+nombreMoto(m), `<p>Motor actual: <b class="mono">${h((motorDe(m)||{}).numero||'—')}</b>. El que sale queda como repuesto en la bodega que elijas.</p><p class="small"><b>Antes de cambiarlo, registra las tandas y pautas del motor que sale.</b> Si después anotas una de un día anterior al cambio, igual se suma al motor que salió. Las del mismo día del cambio van al motor que entra.</p>
   <form id="fCM"><div class="f"><label for="cmN">Motor que entra</label><select id="cmN" name="nuevo" required>${libres.map(e=>`<option value="${h(e.id)}">${h(e.numero)} · ${km(kmMotor(e))}</option>`).join('')}</select></div>
+  <div class="f"><label for="cmF">Día del cambio</label><input id="cmF" name="fecha" type="date" max="${h(hoy())}" value="${h(hoy())}" required></div>
   <div class="f"><label for="cmB">Bodega del motor que sale</label><select id="cmB" name="bodega">${BODEGAS.map(([b,n])=>`<option value="${h(b)}">${n}</option>`).join('')}</select></div>
   <div class="f"><label for="cmM">Motivo</label><input id="cmM" name="motivo" placeholder="Desarme de 2.000 km, falla, rotación"></div><button class="p">Cambiar motor</button></form>`);
   $('#fCM').onsubmit=async ev=>{ev.preventDefault();const f=Object.fromEntries(new FormData(ev.target));const sale=motorDe(m);
     const entra=byId('motores',f.nuevo); if(!entra||D.motos.some(x=>x.motorId===entra.id)){ toast('Ese motor ya está montado en otra moto'); return; }
-    if(!await guardar('motos',Object.assign({},m,{motorId:f.nuevo}))) return;
+    const ultH=(m.motorHist||[]).map(z=>String(z.hasta)).sort().pop()||''; const F=String(f.fecha||'');
+    const desde=c=>sale?D[c].filter(x=>x.motoId===m.id&&x.motorId===sale.id&&String(x.fecha||'')>=F):[]; const ts=desde('tandas'), ms=desde('mantenciones'), ps=desde('pautas').filter(p=>!mantDePauta(p).length);
+    const nR=ts.length+ms.length+ps.length; const kP='pasar'+F+nR;
+    if(!exige(ev.target,[!FECHA.test(F)||F>hoy()?{k:'cmf',t:'El día del cambio no puede ser futuro.'}:F<ultH?{k:'cmu'+F,t:`Esta moto ya tuvo un cambio de motor el ${fdia(ultH)}. El día no puede ser anterior.`}:nR?{k:kP,opcional:true,t:`Desde ese día hay ${ts.length} tanda${ts.length===1?'':'s'}, ${ps.length} pauta${ps.length===1?'':'s'} y ${ms.length} ${ms.length===1?'mantención anotada':'mantenciones anotadas'} con el motor que sale. ¿Se hicieron con el motor que entra?`,si:'Sí, pasarlas al motor que entra. Si no lo marcas, quedan en el que sale.'}:null])) return;
+    const pasar=nR>0&&dijoSi(ev.target,kP);
+    const hist=(m.motorHist||[]).concat(sale?[{motorId:sale.id,hasta:f.fecha}]:[]).slice(-60);
+    if(!await guardar('motos',Object.assign({},m,{motorId:f.nuevo,motorHist:hist}))) return;
     if(sale && !await guardar('motores',Object.assign({},sale,{estado:'repuesto',bodega:f.bodega,notas:((sale.notas||'')+`\n${hoy()}: sale de ${nombreMoto(m)}. ${f.motivo||''}`).trim()}))) toast('Revisa la ficha del motor que salió');
     await guardar('motores',Object.assign({},entra,{estado:'montado',notas:((entra.notas||'')+`\n${hoy()}: entra a ${nombreMoto(m)}. ${f.motivo||''}`).trim()}));
-    toast('Motor cambiado'); cerrar(); render();};
+    let mal=0; if(pasar){ for(const x of ts) if(!await guardar('tandas',Object.assign({},x,{motorId:entra.id}))) mal++;
+      for(const x of ps) if(!await guardar('pautas',Object.assign({},x,{motorId:entra.id}))) mal++;
+      for(const x of ms){ const k=+kmMotorAl(byId('motores',entra.id),x.fecha).toFixed(1); const deMotor=(x.items||[]).some(esMot); if(!await guardar('mantenciones',Object.assign({},x,{motorId:entra.id},x.papel?{}:{kmMotor:k},deMotor&&!x.papel?{km:k}:{}))) mal++; } }
+    cerrar(); render(); if(mal) abrir('Falta pasar registros',`<p>El motor se cambió, pero ${mal} registro${mal===1?'':'s'} de esos días no se pudo pasar al motor que entra. Abre cada tanda o pauta desde el ${fdia(F)} y guárdala de nuevo; revisa también Mantención.</p>`); else toast('Motor cambiado'); };
 }
 function vMant(){
   const grupos=[...new Set(D.plan.map(p=>p.grupo))];
@@ -493,38 +564,97 @@ function vMant(){
   <div class="row" style="margin-bottom:12px"><button class="p" data-a="nuevaMant">Registrar mantención</button></div>
   <div class="grid g2">${grupos.map(g=>`<div class="card"><h2>${h(g)}</h2><div class="list">${D.plan.filter(p=>p.grupo===g).map(p=>`<div><b>${h(p.item)}</b> <span class="small">· ${p.aplica==='motor'?'motor':'moto'} · pág. ${h(p.pag)}${p.inspeccion?' · revisar':''}</span>${p.nota?`<div class="small">${h(p.nota)}</div>`:''}${p.fuenteExtra?`<div class="small"><b>Fuente:</b> ${h(p.fuenteExtra)}</div>`:''}</div>`).join('')}</div></div>`).join('')}</div>
   <h2 style="margin-top:18px">Historial (${ms.length})</h2>
-  ${ms.length?`<div class="scroll"><table class="stack"><thead><tr><th>Fecha</th><th>Moto</th><th>Motor</th><th>Trabajo</th><th class="n">Km</th><th>Repuestos</th></tr></thead><tbody>${ms.map(x=>`<tr><td>${fdia(x.fecha)}</td><td>${h(etiquetaMoto(byId('motos',x.motoId)))}</td><td class="mono">${h((byId('motores',x.motorId)||{}).numero||'—')}</td><td>${h((x.items||[]).map(i=>(byId('plan',i)||{}).item||i).join(' · '))}${x.notas?`<div class="small">${h(x.notas)}</div>`:''}</td><td class="n">${km(num(x.km))}</td><td>${h((x.repuestos||[]).map(r=>r.cantidad+'× '+r.parte).join(', '))}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Aún no hay mantenciones registradas.</div>'}`;
+  ${ms.length?`<div class="scroll"><table class="stack"><thead><tr><th>Fecha</th><th>Moto</th><th>Motor</th><th>Trabajo</th><th class="n">Km</th><th>Repuestos</th><th></th></tr></thead><tbody>${ms.map(x=>`<tr><td>${fdia(x.fecha)}</td><td>${h(etiquetaMoto(byId('motos',x.motoId)))}</td><td class="mono">${h((byId('motores',x.motorId)||{}).numero||'—')}</td><td>${h((x.items||[]).map(i=>(byId('plan',i)||{}).item||i).join(' · '))}${x.notas?`<div class="small">${h(x.notas)}</div>`:''}</td><td class="n">${km(num(x.km))}</td><td>${h((x.repuestos||[]).map(r=>r.cantidad+'× '+r.parte).join(', '))}${x.repPend?' '+pill('warn','revisar el descuento'):''}</td><td><button class="s" data-a="corregirMant" data-id="${h(x.id)}">Corregir</button></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Aún no hay mantenciones registradas.</div>'}`;
 }
-function nuevaMant(motoId){
+function corregirMant(id){
+  const x=byId('mantenciones',id); if(!x) return; const m=byId('motos',x.motoId);
+  const esMotor=(x.items||[]).some(i=>(byId('plan',i)||{}).aplica==='motor'); // cada registro usa un solo contador de km
+  const items=D.plan.filter(p=>(p.aplica==='motor')===esMotor); const reps=x.repuestos||[];
+  abrir('Corregir mantención', `<form id="fCo"><p class="small">${h(etiquetaMoto(m))} · motor <span class="mono">${h((byId('motores',x.motorId)||{}).numero||'—')}</span>. Para cambiar la moto, borra este registro y créalo de nuevo.</p>
+   <div class="grid g3"><div class="f"><label for="coF">Fecha</label><input id="coF" name="fecha" type="date" value="${h(x.fecha)}" required></div>
+   <div class="f"><label for="coE">Evento</label><select id="coE" name="eventoId">${optsEv(x.eventoId,'Fuera de evento (taller)')}</select></div>
+   <div class="f"><label for="coK">Km ${esMotor?'del motor':'de la moto'} ese día</label><input id="coK" name="km" type="number" step="0.1" min="0" value="${h(x.km??'')}"></div></div>
+   <fieldset><legend>Qué se hizo</legend>${items.map(p=>`<label style="display:flex;gap:8px;align-items:flex-start;font-weight:500;color:var(--ink);margin:6px 0"><input type="checkbox" name="items" value="${h(p.id)}" ${(x.items||[]).includes(p.id)?'checked':''} style="width:22px;min-height:22px;margin-top:2px"> <span>${h(p.item)}</span></label>`).join('')}</fieldset>
+   ${reps.length?`<p class="small"><b>Repuestos descontados:</b> ${h(reps.map(r=>r.cantidad+'× '+r.parte).join(', '))}. Si hubo un error, corrígelo en Bodega con un movimiento.${x.repPend?' <b>▲ El descuento no terminó: revisa el stock de estos repuestos en Bodega y luego guarda aquí.</b>':''}</p>`:''}
+   <div class="f"><label for="coN">Notas y mediciones</label><textarea id="coN" name="notas">${h(x.notas)}</textarea></div>
+   <div class="row"><button class="p">Guardar corrección</button><button type="button" class="d" id="coDel">Borrar</button></div></form>`);
+  $('#coDel').onclick=()=>x.repPend?confirmar('El descuento de los repuestos no terminó: puede que no hayan salido de la bodega, así que no se devuelven solos. Después de borrar, revisa los movimientos en Bodega y corrige con un conteo: '+reps.map(r=>r.cantidad+'× '+r.parte).join(', ')+'. ¿Borrar la mantención?', async()=>{ if(await borrar('mantenciones',x.id)){ cerrar(); render(); } }):borrarConRepuestos('¿Borrar esta mantención? Los avisos del plan se recalculan.', 'mantenciones', x.id, reps, x.bodegaRep||(m&&m.bodega)||'CL', {motoId:x.motoId, nota:'Mantención borrada '+fdia(x.fecha)});
+  $('#fCo').onsubmit=async ev=>{ ev.preventDefault(); const fd=new FormData(ev.target); const it=fd.getAll('items'); if(!it.length){ toast('Marca al menos un trabajo, o borra el registro'); return; }
+    if(!FECHA.test(String(fd.get('fecha')||''))){ toast('Revisa la fecha'); return; } if(fd.get('fecha')>hoy()){ toast('La fecha no puede ser futura'); return; }
+    const k=num(fd.get('km')); const f0=fd.get('fecha'); const eR=byId('motores',x.motorId); const tope=esMotor?(eR?kmMotor(eR):null):(m?kmMoto(m):null);
+    const tsLl=lluviaDia(x.motoId,f0,it); const llPend=!!tsLl&&!(x.fecha===f0&&String(x.trasLluvia||'')>=tsLl);
+    if(!exige(ev.target,[k==null&&it.some(esKm)?{k:'kmv',t:'Escribe los km: sin ellos no se puede calcular cuándo toca de nuevo.'}:null, k!=null&&tope!=null&&k>tope+0.5?{k:'kmt'+k,t:`Esos km son más que los del contador (${km(tope)}). Revisa el número o carga primero los km iniciales.`}:null, fd.get('eventoId')?evLejos(fd.get('eventoId'),f0):null, ...dupMant(x.motoId,f0,it,[x.id]), llPend?pregLluvia(tsLl):null])) return;
+    const quitados=(x.items||[]).filter(i=>!it.includes(i));
+    if(await guardar('mantenciones',Object.assign({},x,{fecha:fd.get('fecha'),eventoId:fd.get('eventoId')||null,items:it,km:k,[esMotor?'kmMotor':'kmMoto']:k,notas:fd.get('notas'),repPend:false,trasLluvia:!tsLl?undefined:!llPend?x.trasLluvia:dijoSi(ev.target,'lluvia'+tsLl)?tsLl:undefined,itemsPauta:x.itemsPauta?x.itemsPauta.filter(i=>!quitados.includes(i)):undefined}))){ toast('Mantención corregida'); cerrar(); render(); } };
+}
+// Borra un registro y, si se elige, devuelve a la bodega los repuestos que se habían descontado
+function borrarConRepuestos(txt, col, id, reps, bodega, extra){
+  if(!reps.length){ confirmar(txt, async()=>{ if(await borrar(col,id)){ cerrar(); render(); } }); return; }
+  const nb=(BODEGAS.find(b=>b[0]===bodega)||['','Chile'])[1];
+  abrir('Confirmar', `<p>${h(txt)}</p><p class="small">Repuestos descontados: ${h(reps.map(r=>r.cantidad+'× '+r.parte).join(', '))}.</p><div class="row"><button class="d" data-dev="1">Borrar y devolver a la bodega de ${h(nb)}</button><button class="d" data-dev="0">Borrar sin devolver</button><button id="noC">Cancelar</button></div>`);
+  $('#noC').onclick=cerrar; let enCurso=false;
+  document.querySelectorAll('#dlgB [data-dev]').forEach(b=>b.onclick=async()=>{ if(enCurso) return; enCurso=true; document.querySelectorAll('#dlgB button').forEach(x=>x.disabled=true);
+    if(!await borrar(col,id)){ enCurso=false; document.querySelectorAll('#dlgB button').forEach(x=>x.disabled=false); return; }
+    const mal=[]; if(b.dataset.dev==='1') for(const r of reps) if(!await moverStock(r.parte, num(r.cantidad)||0, bodega, Object.assign({tipo:'Devolución'},extra))) mal.push(r.cantidad+'× '+r.parte);
+    render(); if(mal.length){ abrir('Falta devolver repuestos', `<p>El registro se borró, pero esto <b>no volvió</b> a la bodega de ${h(nb)}: <b>${h(mal.join(', '))}</b>.</p><p>Anótalo y súmalo en Bodega con «Registrar movimiento».</p>`); return; }
+    cerrar(); toast(b.dataset.dev==='1'?'Borrado y devuelto a la bodega':'Borrado'); });
+}
+function nuevaMant(motoId, pauta){
   const m0 = motoId ? byId('motos',motoId) : D.motos[0];
-  abrir('Registrar mantención', `<form id="fM">
-   <div class="grid g3"><div class="f"><label for="xM">Moto</label><select id="xM" name="motoId">${D.motos.map(m=>`<option value="${h(m.id)}" ${m===m0?'selected':''}>${h(etiquetaMoto(m))}</option>`).join('')}</select></div>
-   <div class="f"><label for="xF">Fecha</label><input id="xF" name="fecha" type="date" value="${h(hoy())}" required></div>
-   <div class="f"><label for="xE">Evento</label><select id="xE" name="eventoId"><option value="">Fuera de evento (taller)</option>${D.eventos.map(e=>`<option value="${h(e.id)}">${h(e.nombre)}</option>`).join('')}</select></div></div>
-   <fieldset><legend>Qué se hizo</legend>${[...new Set(D.plan.map(p=>p.grupo))].map(g=>`<h3 style="margin-top:4px">${h(g)}</h3>${D.plan.filter(p=>p.grupo===g).map(p=>`<label style="display:flex;gap:8px;align-items:flex-start;font-weight:500;color:var(--ink);margin:6px 0"><input type="checkbox" name="items" value="${h(p.id)}" style="width:22px;min-height:22px;margin-top:2px"> <span>${h(p.item)}${p.aviso?`<span class="small" style="display:block;color:var(--warn)">▲ ${h(p.aviso)}</span>`:''}</span></label>`).join('')}`).join('')}</fieldset>
+  const q = pauta ? pautaPlan(pauta) : null; const mot0 = pauta ? byId('motores',pauta.motorId) : null; // el motor que tenía ese día
+  const hs = pauta?mantDePauta(pauta):[]; const yaG = [...new Set(hs.flatMap(x=>x.items||[]))]; const pend = faltanDePauta(hs); const obs = pauta?obsPauta(pauta):[];
+  const quitados = pauta&&estadoPauta(pauta)==='cambio' ? yaG.filter(i=>PAUTA_PLAN.some(z=>z[0]===i)&&!q.si.includes(i)&&!q.duda.includes(i)) : [];
+  const marca = id => pauta&&(hs.length?pend.includes(id)||(estadoPauta(pauta)==='cambio'&&q.si.includes(id)&&!yaG.includes(id)):q.si.includes(id))?'checked':'';
+  abrir(pauta?'Pasar pauta al plan':'Registrar mantención', `<form id="fM">
+   ${pauta?`<div class="banner"><span><b>Pauta del ${fdia(pauta.fecha)} · ${h(pauta.mecanico||'')}.</b> Vienen marcados los trabajos que el mecánico completó. Revisa, corrige si hace falta y guarda.${q.medias.length?' <b>Ojo:</b> el cambio de aceite está incompleto; falta: '+h(q.medias[0].faltan.map(k=>(PAUTA_ITEMS.find(x=>x[0]===k)||['',k])[1]).join(', '))+'.':''}${q.duda.includes('P06')?' También revisó el tensor de distribución: márcalo solo si lo ajustó.':''}${q.duda.includes('P04')?' <b>El embrague tiene una observación:</b> no viene marcado, decide tú.':''}${yaG.length?' <b>Ya guardado:</b> '+h(yaG.map(i=>(byId('plan',i)||{}).item||i).join(', '))+'.':''} Motor de ese día: <span class="mono">${h((mot0||{}).numero||'—')}</span>.</span></div>
+   ${quitados.map(i=>`<div class="banner" style="border-color:var(--crit)"><span><b>■ El mecánico ya no marca «${h((byId('plan',i)||{}).item||i)}».</b> Si no se hizo, bórralo: el plan todavía lo cuenta como hecho.</span><span class="sp"></span><button type="button" class="s" data-a="corregirMant" data-id="${h(hs.find(x=>(x.items||[]).includes(i)).id)}">Abrir ese registro</button></div>`).join('')}
+   ${obs.length||pauta.observaciones?`<div class="card" style="margin-bottom:12px;border-color:var(--warn)"><b>▲ Lo que anotó el mecánico</b>${obs.map(x=>`<div class="small">· ${h(x.txt)}</div>`).join('')}${pauta.observaciones?`<div class="small">· ${h(pauta.observaciones)}</div>`:''}</div>`:''}<div class="row" style="margin-bottom:12px"><button type="button" class="s" id="xLeida">No pasar nada: solo marcar como leída</button></div>`:''}
+   <div class="grid g3"><div class="f"><label for="xM">Moto</label><select id="xM" name="motoId" ${pauta?'disabled':''}>${D.motos.map(m=>`<option value="${h(m.id)}" ${m===m0?'selected':''}>${h(etiquetaMoto(m))}</option>`).join('')}</select></div>
+   <div class="f"><label for="xF">Fecha</label><input id="xF" name="fecha" type="date" max="${h(hoy())}" value="${h(pauta?pauta.fecha:hoy())}" required></div>
+   <div class="f"><label for="xE">Evento</label><select id="xE" name="eventoId">${optsEv(pauta?pauta.eventoId:'','Fuera de evento (taller)')}</select></div></div>
+   <fieldset><legend>Qué se hizo</legend>${[...new Set(D.plan.map(p=>p.grupo))].map(g=>`<h3 style="margin-top:4px">${h(g)}</h3>${D.plan.filter(p=>p.grupo===g).map(p=>`<label style="display:flex;gap:8px;align-items:flex-start;font-weight:500;color:var(--ink);margin:6px 0"><input type="checkbox" name="items" value="${h(p.id)}" ${marca(p.id)} style="width:22px;min-height:22px;margin-top:2px"> <span>${h(p.item)}${p.aviso?`<span class="small" style="display:block;color:var(--warn)">▲ ${h(p.aviso)}</span>`:''}</span></label>`).join('')}`).join('')}</fieldset>
    <details style="margin-bottom:12px"><summary style="cursor:pointer;font-weight:600;min-height:32px">Pasar un registro de la planilla en papel</summary>
-    <p class="small">Si es una mantención antigua, escribe los km que tenían la moto y el motor ese día. Si lo dejas vacío se usan los km de hoy.</p>
+    <p class="small">Si es una mantención antigua, escribe los km que tenían la moto y el motor ese día. Si lo dejas vacío se usan los km que el sistema tenía al terminar ese día. Si la moto rodó después del trabajo, escribe los km reales.</p><p class="small" id="xKmS"></p>
     <div class="grid g2"><div class="f"><label for="xKmM">Km de la moto ese día</label><input id="xKmM" name="kmMotoManual" type="number" step="0.1" min="0"></div><div class="f"><label for="xKmE">Km del motor ese día</label><input id="xKmE" name="kmMotorManual" type="number" step="0.1" min="0"></div></div></details>
    <fieldset><legend>Repuestos usados (se descuentan de la bodega de la moto)</legend><div id="xR"></div><button type="button" class="s" id="xRadd">Agregar repuesto</button></fieldset>
-   <div class="f"><label for="xN">Notas y mediciones</label><textarea id="xN" name="notas" placeholder="Ej.: holgura de válvulas, espesor de discos, estado del embrague"></textarea></div>
+   <div class="f"><label for="xN">Notas y mediciones</label><textarea id="xN" name="notas" placeholder="Ej.: holgura de válvulas, espesor de discos, estado del embrague">${h(pauta?('Pauta de '+(pauta.mecanico||'')+(pauta.observaciones?': '+pauta.observaciones:'')+obs.filter(x=>x.aviso).map(x=>'\n· '+x.txt).join('')).slice(0,2500):'')}</textarea></div>
    <button class="p">Guardar mantención</button></form>`);
-  const idM1 = uid('MA'), idM2 = uid('MA'); let stockHecho = false; // ids fijos desde que se abre: un reintento no duplica
+  const libre = b => { let k=b,i=2; while(byId('mantenciones',k)) k=b+(i++); return k; };
+  const idM1 = pauta?libre('MA'+pauta.id+'m'):uid('MA'), idM2 = pauta?libre('MA'+pauta.id+'e'):uid('MA'); let stockHecho = false; // ids fijos desde que se abre: un reintento no duplica
   const filasR = []; const pintarR = () => { $('#xR').innerHTML = filasR.map((r,i)=>`<div class="row" style="margin-bottom:6px"><input list="dlRep" value="${h(r.parte)}" data-i="${i}" data-k="parte" placeholder="Número de parte o nombre" style="flex:3"><input type="number" min="1" value="${h(r.cantidad)}" data-i="${i}" data-k="cantidad" style="flex:1" aria-label="Cantidad"><button type="button" class="s d" data-qi="${i}">Quitar</button></div>`).join('') + datalistRep(); };
+  const marcarLeida = async () => { const a=D.ajustes.find(x=>x.id==='LEIDA_'+pauta.id)||{id:'LEIDA_'+pauta.id}; return guardar('ajustes',Object.assign({},a,{valor:String(pauta.editado||'')+'|'+pend.join(',')})); };
+  if(pauta) $('#xLeida').onclick=async ev=>{ ev.target.disabled=true; if(await marcarLeida()){ toast('Pauta marcada como leída'); cerrar(); render(); } else ev.target.disabled=false; };
+  else ligarEvento($('#xF'),$('#xE'));
+  const motorDia = (m,f) => pauta?mot0:byId('motores',motorEnFecha(m,f));
+  const pintarKm = () => { const m=pauta?m0:byId('motos',$('#xM').value), f=$('#xF').value; if(!m||!FECHA.test(f)) return; const e=motorDia(m,f); $('#xKmS').textContent=`Según el sistema, ese día: moto ${km(kmMotoAl(m,f))} · motor ${e?e.numero+' '+km(kmMotorAl(e,f)):'—'}`; };
+  $('#xM').addEventListener('change',pintarKm); $('#xF').addEventListener('change',pintarKm); pintarKm();
   $('#xRadd').onclick = () => { filasR.push({parte:'',cantidad:1}); pintarR(); };
   $('#xR').oninput = ev => { const t=ev.target; if(t.dataset.i!=null) filasR[t.dataset.i][t.dataset.k]=t.value; };
   $('#xR').onclick = ev => { const q=ev.target.dataset.qi; if(q!=null){ filasR.splice(+q,1); pintarR(); } };
-  $('#fM').onsubmit = async ev => { ev.preventDefault(); const fd=new FormData(ev.target); const m=byId('motos',fd.get('motoId')); const e=motorDe(m); const items=fd.getAll('items');
+  $('#fM').onsubmit = async ev => { ev.preventDefault(); const fd=new FormData(ev.target); const m=pauta?m0:byId('motos',fd.get('motoId')); const e=motorDia(m,String(fd.get('fecha')||'')); const items=fd.getAll('items');
     if(!items.length){ toast('Marca al menos un trabajo'); return; }
+    const fMant=String(fd.get('fecha')||''); if(!FECHA.test(fMant)){ toast('Revisa la fecha'); return; } if(fMant>hoy()){ toast('La fecha no puede ser futura'); return; }
     const reps = filasR.map(r=>({parte:String(r.parte).split(' · ')[0].trim(), cantidad:num(r.cantidad)||0})).filter(r=>r.parte&&r.cantidad>0);
     const desconocidos = reps.filter(r=>!D.repuestos.some(x=>x.parte===r.parte)); if(desconocidos.length){ toast('No está en el catálogo: '+desconocidos[0].parte); return; }
     const kmMM=num(fd.get('kmMotoManual')), kmEM=num(fd.get('kmMotorManual'));
-    const f = {motoId:m.id, motorId:e?e.id:null, fecha:fd.get('fecha'), eventoId:fd.get('eventoId')||null, items, notas:fd.get('notas'), repuestos:reps, kmMoto: kmMM!=null?kmMM:+kmMoto(m).toFixed(1), kmMotor: kmEM!=null?kmEM:(e?+kmMotor(e).toFixed(1):null), papel: kmMM!=null||kmEM!=null};
+    const evId=fd.get('eventoId')||''; const revKm=(nom,esc,ini,act,hay,its)=>{ // esc: km escritos · ini: km iniciales · act: contador de hoy
+      if(!its.some(esKm)&&esc==null) return null;
+      if(ini==null&&esc==null&&fMant===hoy()) return null; // hecho hoy: se cuenta desde aquí aunque falte la planilla
+      if(ini==null) return {k:'ini'+nom,t:`Carga primero los km iniciales ${nom} en su ficha: el trabajo es de otro día o trae km escritos. Escribe 0 solo si la moto o el motor es nuevo.`};
+      if(esc!=null&&esc>act+0.5) return {k:'top'+nom+esc,t:`Los km ${nom} que escribiste son más que los del contador (${km(act)}). Revisa el número o los km iniciales.`};
+      if(its.some(esKm)&&esc==null&&fMant<hoy()&&!hay) return {k:'man'+nom+fMant,t:`Ese día es anterior a las tandas del sistema: escribe los km ${nom} de la planilla en papel.`}; return null; };
+    const propios=[idM1,idM2]; const itA=items.filter(i=>!esMot(i)), itB=items.filter(esMot);
+    if(!exige(ev.target,[revKm('de la moto',kmMM,num(m.kmInicial),kmMoto(m),D.tandas.some(t=>t.motoId===m.id&&String(t.fecha)<=fMant),itA),
+      e?revKm('del motor',kmEM,num(e.kmInicial),kmMotor(e),D.tandas.some(t=>t.motorId===e.id&&String(t.fecha)<=fMant),itB):null,
+      evId?evLejos(evId,fMant):null, !evId&&items.includes('P01')?{k:'sinev',t:'Sin evento, este cambio de aceite no cuenta en los dos por fin de semana.',si:'Sí, fue en el taller'}:null, ...dupMant(m.id,fMant,items,propios), pregLluvia(lluviaDia(m.id,fMant,items))])) return; const tsLl=lluviaDia(m.id,fMant,items);
+    const f = {trasLluvia: tsLl&&dijoSi(ev.target,'lluvia'+tsLl)?tsLl:undefined, itemsPauta: pauta?[...new Set(yaG.concat(items))]:undefined, repPend: reps.length>0, motoId:m.id, motorId:e?e.id:null, fecha:fd.get('fecha'), eventoId:fd.get('eventoId')||null, items, notas:fd.get('notas'), repuestos:reps, kmMoto: kmMM!=null?kmMM:+kmMotoAl(m,fMant).toFixed(1), kmMotor: kmEM!=null?kmEM:(e?+kmMotorAl(e,fMant).toFixed(1):null), papel: kmMM!=null||kmEM!=null, bodegaRep: reps.length?(m.bodega||'CL'):null, pautaId: pauta?pauta.id:null};
     // Un registro por tipo de contador para que cada ítem compare con su propio km
     const itMoto = items.filter(i=>(byId('plan',i)||{}).aplica!=='motor'), itMotor = items.filter(i=>(byId('plan',i)||{}).aplica==='motor');
     if(itMoto.length && !byId('mantenciones',idM1) && !await guardar('mantenciones', Object.assign({}, f, {id:idM1, items:itMoto, km:f.kmMoto}))) return;
-    if(itMotor.length && !byId('mantenciones',idM2) && !await guardar('mantenciones', Object.assign({}, f, {id:idM2, items:itMotor, km:f.kmMotor, repuestos: itMoto.length?[]:reps}))) return;
+    if(itMotor.length && !byId('mantenciones',idM2) && !await guardar('mantenciones', Object.assign({}, f, {id:idM2, items:itMotor, km:f.kmMotor, repuestos: itMoto.length?[]:reps, repPend: !itMoto.length&&reps.length>0}))) return;
     if(stockHecho) { toast('Mantención guardada'); cerrar(); render(); return; } stockHecho = true;
     let fallo=false; for(const r of reps){ if(!await moverStock(r.parte, -r.cantidad, m.bodega||'CL', {tipo:'Salida a moto', motoId:m.id, nota:'Mantención '+fdia(f.fecha)})) fallo=true; }
+    if(reps.length&&!fallo){ const rg=byId('mantenciones',itMoto.length?idM1:idM2); if(rg) await guardar('mantenciones',Object.assign({},rg,{repPend:false})); }
     toast(fallo?'Mantención guardada, pero un repuesto no se descontó: revisa la bodega':'Mantención guardada'); cerrar(); render(); };
 }
 const datalistRep = () => `<datalist id="dlRep">${D.repuestos.map(r=>`<option value="${h(r.parte)} · ${h(r.nombre)}">`).join('')}</datalist>`;
@@ -572,7 +702,7 @@ function formTanda(t, motoFijo){
   abrir(nueva?'Nueva tanda':'Tanda', `${!D.eventos.length?'<div class="banner" style="border-color:var(--warn);background:var(--warnbg)">Primero el encargado debe crear el evento y su circuito (pestaña Eventos).</div>':''}
   <form id="fT"><div class="grid g3">
    <div class="f"><label for="t_moto">Moto</label><select id="t_moto" name="motoId" ${motoFijo?'disabled':''}>${motos.map(m=>`<option value="${h(m.id)}" ${t.motoId===m.id?'selected':''}>${h(etiquetaMoto(m))}</option>`).join('')}</select></div>
-   <div class="f"><label for="t_ev">Evento</label><select id="t_ev" name="eventoId" required>${D.eventos.slice().sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha))).map(e=>`<option value="${h(e.id)}" ${t.eventoId===e.id?'selected':''}>${h(e.nombre)}</option>`).join('')}</select></div>
+   <div class="f"><label for="t_ev">Evento</label><select id="t_ev" name="eventoId" required>${optsEv(t.eventoId,'— Elige el evento —')}</select></div>
    <div class="f"><label for="t_ses">Sesión</label><select id="t_ses" name="sesion">${SESIONES.map(s=>`<option ${t.sesion===s?'selected':''}>${s}</option>`).join('')}</select></div>
    <div class="f"><label for="t_fecha">Fecha</label><input id="t_fecha" name="fecha" type="date" value="${h(v('fecha')||hoy())}" required></div>
    ${inp('vueltas','Vueltas','', '', 'number','1')}
@@ -608,31 +738,34 @@ function formTanda(t, motoFijo){
   <div class="f"><label for="t_com">Cómo se sintió la moto</label><textarea id="t_com" name="comentario" placeholder="Ej.: la trasera patina a la salida de la curva 4">${h(v('comentario'))}</textarea></div>
   ${bloqueadaPiloto?'<p class="small">Esta tanda tiene más de 3 días: para corregirla, pídelo a Alex.</p>':''}
   <div class="row">${bloqueadaPiloto?'':'<button class="p">Guardar tanda</button>'}${!nueva&&!bloqueadaPiloto?'<button type="button" class="d" id="tDel">Borrar</button>':''}<span class="small">Fuente de los estándares: manual NSF250R, págs. 2-1, 2-3, 2-4 y 3-21</span></div></form>`);
+  if(!t.eventoId) ligarEvento($('#t_fecha'),$('#t_ev'));
   if(nueva&&prev) $('#copiaPrev').onclick=()=>{ ['pFD','pFT','juego','hP','hC','hE','hA','aP','aC','aE','aH','dD','pinon','corona'].forEach(k=>{ const el=$('#t_'+k); if(el&&prev[k]!=null) el.value=prev[k]; }); toast('Reglaje copiado'); };
   if(!nueva && $('#tDel')) $('#tDel').onclick=()=>confirmar('¿Borrar esta tanda? Sus km dejan de contar.', async()=>{ if(await borrar('tandas',t.id)){ cerrar(); render(); } });
   $('#fT').onsubmit = async ev => { ev.preventDefault(); const f=Object.fromEntries(new FormData(ev.target)); if(motoFijo) f.motoId=motoFijo;
     const err = validarTanda(f); if(err){ toast(err); return; }
+    if(!exige(ev.target,[f.fecha>hoy()?{k:'fut',t:'La fecha no puede ser futura.'}:null, evLejos(f.eventoId,f.fecha)])) return;
     const m=byId('motos',f.motoId); const cambioMoto = t.motoId && t.motoId!==f.motoId;
-    const fila=Object.assign({id:t.id||idT},t,f,{vueltas:num(f.vueltas), motorId: (!cambioMoto && t.motorId) || (m&&m.motorId)});
+    const fila=Object.assign({id:t.id||idT},t,f,{vueltas:num(f.vueltas), motorId: m&&motorAlEditar(m,f.fecha,!cambioMoto&&t.fecha===f.fecha&&t.motorId)});
     ['pFD','pFT','pCD','pCT','tPista','hP','hC','hE','hA','aP','aC','aE','aH','dD','pinon','corona'].forEach(k=>{ fila[k] = f[k]===''||f[k]==null ? null : num(f[k]); });
     if(await guardar('tandas',fila)){ const k=kmTanda(fila); toast(k==null?'Tanda guardada (falta el largo del circuito para calcular km)':`Tanda guardada · ${km(k)}`); cerrar(); render(); } };
 }
 function vBodega(){
   const q = (window._qb||'').toLowerCase(); const fil = window._fb||'todos';
+  const nSC = D.repuestos.filter(sinContar).length;
   let rs = D.repuestos.filter(r=>!q || (r.parte+' '+r.nombre).toLowerCase().includes(q));
-  if(fil==='bajo') rs=rs.filter(r=>num(r.minimo)>0&&stockTotal(r)<num(r.minimo)); if(fil==='sinprecio') rs=rs.filter(r=>r.precio==null||r.precio==='');
+  if(fil==='bajo') rs=rs.filter(r=>num(r.minimo)>0&&stockTotal(r)<num(r.minimo)); if(fil==='sincontar') rs=rs.filter(sinContar); if(fil==='sinprecio') rs=rs.filter(r=>r.precio==null||r.precio==='');
   const valor = D.repuestos.reduce((s,r)=>s+(num(r.precio)||0)*stockTotal(r),0);
   const mov = D.movimientos.slice().sort((a,b)=>String(b.editado).localeCompare(String(a.editado))).slice(0,30);
-  return `<h1>Bodega de repuestos</h1><p class="lead">Catálogo armado con las facturas de Honda HRC-GP3-005 y 006 y la proforma HRC-GP3-009 (la factura final 008 llegó sin detalle). El precio de compra en yenes es referencia; <b>el precio al piloto lo pone Alex</b>. El stock parte en cero: hay que hacer el primer conteo.</p>
+  return `<h1>Bodega de repuestos</h1><p class="lead">Catálogo armado con las facturas de Honda. El precio de compra en yenes es referencia; <b>el precio al piloto lo pone Alex</b>.${nSC?'':' El stock cambia con cada compra, salida y conteo.'}</p>${nSC?`<div class="banner" style="border-color:var(--warn);background:var(--warnbg)"><span><b>▲ ${nSC} repuesto${nSC===1?'':'s'} sin contar.</b> El stock de Chile viene de la factura HRC-GP3-008, que llegó el 10-11-2026. Lo que se usó desde entonces no está descontado: toca «Contar» en cada repuesto y escribe lo que hay.</span><span class="sp"></span><button class="s" data-fb="sincontar">Ver los que faltan</button></div>`:''}
   <div class="grid g4" style="margin-bottom:12px"><div class="card kpi"><div class="l">Repuestos en catálogo</div><div class="v">${D.repuestos.length}</div><div class="small">${D.repuestos.filter(r=>r.verificar).length} con precio leído de factura escaneada: verificar</div></div>
    <div class="card kpi"><div class="l">Unidades en bodega</div><div class="v">${fmt(D.repuestos.reduce((s,r)=>s+stockTotal(r),0))}</div><div class="small">Chile, Brasil y Argentina</div></div>
    <div class="card kpi"><div class="l">Valor del stock a costo puesto en Chile</div><div class="v">${clp(D.repuestos.reduce((s,r)=>{const c=costoRepuesto(r); return s+(c?c.clp*Math.max(0,stockTotal(r)):0);},0))}</div><div class="small">Costo de reposición: según el último embarque de cada repuesto</div></div>
    <div class="card kpi"><div class="l">Valor del stock (precio al piloto)</div><div class="v">${dinero(valor)}</div><div class="small">${D.repuestos.filter(r=>r.precio==null||r.precio==='').length} sin precio aún</div></div></div>
   <div class="row" style="margin-bottom:10px"><input id="qb" type="search" placeholder="Buscar por número de parte o nombre" value="${h(window._qb||'')}" style="flex:2;min-width:200px">
-   <div class="seg" role="group" aria-label="Filtro">${[['todos','Todos'],['bajo','Bajo mínimo'],['sinprecio','Sin precio']].map(([k,t])=>`<button aria-pressed="${fil===k}" data-fb="${k}">${t}</button>`).join('')}</div>
-   <button class="p" data-a="movimiento">Registrar movimiento</button></div>
+   <div class="seg" role="group" aria-label="Filtro">${[['todos','Todos'],['bajo','Bajo mínimo'],['sinprecio','Sin precio'],['sincontar','Sin contar']].map(([k,t])=>`<button aria-pressed="${fil===k}" data-fb="${k}">${t}</button>`).join('')}</div>
+   <button data-a="nuevoRep">Agregar repuesto</button><button class="p" data-a="movimiento">Registrar movimiento</button></div>
   <div class="scroll"><table class="stack"><thead><tr><th>Parte</th><th>Nombre</th><th class="n">Compra (¥ FOB)</th><th class="n">Puesto en Chile</th><th class="n">Precio al piloto</th>${BODEGAS.map(([b])=>`<th class="n">${b}</th>`).join('')}<th class="n">Mín.</th><th></th></tr></thead><tbody>
-  ${rs.slice(0,250).map(r=>{const t=stockTotal(r); const bajo=num(r.minimo)>0&&t<num(r.minimo); return `<tr><td class="mono">${h(r.parte)}</td><td>${h(r.nombre)} <span class="small">${h(r.grupo)}</span>${r.verificar?' <span class="pill warn" title="Leído de factura escaneada">▲ verificar</span>':''}</td><td class="n">¥ ${fmt(r.fobJpy)}<div class="small">${h(String(r.fuentePrecio||'').split(' (')[0])}</div></td><td class="n">${(()=>{const c=costoRepuesto(r); return c?`${clp(c.clp)}${c.usd!=null?`<div class="small">USD ${fmt(c.usd,2)}</div>`:''}<div class="small">llegó ${fdia(c.embarque.fechaLlegada)}${c.estimado?' · <span style="color:var(--warn)">▲ est.</span>':''}</div>`:'—';})()}</td><td class="n">${r.precio!=null&&r.precio!==''?dinero(num(r.precio),r.moneda)+(margen(r)!=null?`<div class="small">margen ${fmt(margen(r)*100,0)} %</div>`:''):'<span class="pill gray">○ falta</span>'}</td>${BODEGAS.map(([b])=>{const v=num(r.stock&&r.stock[b])||0; return `<td class="n">${v<0?pill('crit',fmt(v)):fmt(v)}</td>`;}).join('')}<td class="n">${bajo?pill('crit',fmt(r.minimo)):fmt(num(r.minimo)||0)}</td><td><button class="s" data-a="editRep" data-id="${h(r.id)}">Editar</button></td></tr>`}).join('')}
+  ${rs.slice(0,250).map(r=>{const t=stockTotal(r); const bajo=num(r.minimo)>0&&t<num(r.minimo); return `<tr><td class="mono">${h(r.parte)}</td><td>${h(r.nombre)} <span class="small">${h(r.grupo)}</span>${r.verificar?' <span class="pill warn" title="Leído de factura escaneada">▲ verificar</span>':''}${sinContar(r)?' <span class="pill warn">▲ sin contar</span>':''}</td><td class="n">¥ ${fmt(r.fobJpy)}<div class="small">${h(String(r.fuentePrecio||'').split(' (')[0])}</div></td><td class="n">${(()=>{const c=costoRepuesto(r); return c?`${clp(c.clp)}${c.usd!=null?`<div class="small">USD ${fmt(c.usd,2)}</div>`:''}<div class="small">llegó ${fdia(c.embarque.fechaLlegada)}${c.estimado?' · <span style="color:var(--warn)">▲ est.</span>':''}</div>`:'—';})()}</td><td class="n">${r.precio!=null&&r.precio!==''?dinero(num(r.precio),r.moneda)+(margen(r)!=null?`<div class="small">margen ${fmt(margen(r)*100,0)} %</div>`:''):'<span class="pill gray">○ falta</span>'}</td>${BODEGAS.map(([b])=>{const v=num(r.stock&&r.stock[b])||0; return `<td class="n">${v<0?pill('crit',fmt(v)):fmt(v)}</td>`;}).join('')}<td class="n">${bajo?pill('crit',fmt(r.minimo)):fmt(num(r.minimo)||0)}</td><td><button class="s" data-a="editRep" data-id="${h(r.id)}">Editar</button> <button class="s" data-a="contar" data-id="${h(r.id)}">Contar</button></td></tr>`}).join('')}
   </tbody></table></div>${rs.length>250?`<p class="small">Mostrando 250 de ${rs.length}. Usa el buscador.</p>`:''}
   <h2 style="margin-top:18px">Últimos movimientos</h2>${mov.length?`<div class="scroll"><table class="stack"><thead><tr><th>Fecha</th><th>Tipo</th><th>Parte</th><th class="n">Cant.</th><th>Bodega</th><th>Moto / nota</th></tr></thead><tbody>${mov.map(x=>`<tr><td>${fdia(x.fecha)}</td><td>${h(x.tipo)}</td><td class="mono">${h(x.parte)}</td><td class="n">${x.cantidad>0?'+':''}${fmt(x.cantidad)}</td><td>${h(x.bodega)}</td><td>${h(x.motoId?etiquetaMoto(byId('motos',x.motoId)):'')} ${h(x.nota||'')}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Sin movimientos.</div>'}`;
 }
@@ -690,7 +823,23 @@ function editRep(id){
   <div class="row" style="margin-top:10px"><button class="p">Guardar</button></div></form>`);
   $('#fR').onsubmit=async ev=>{ev.preventDefault();const fd=new FormData(ev.target);const pr=num(fd.get('precio')); if(pr!=null&&pr<0){toast('El precio no puede ser negativo');return;} const f={nombre:fd.get('nombre'),precio:pr,moneda:ajuste('moneda')||'USD',minimo:Math.max(0,num(fd.get('minimo'))||0),verificar:!fd.get('verificado')};if(await guardar('repuestos',Object.assign({},r,f))){cerrar();render();}};
 }
-function movimiento(){
+const partePura = s => String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+function nuevoRep(){
+  abrir('Agregar repuesto al catálogo', `<form id="fNR"><div class="grid g2"><div class="f"><label for="nrP">Número de parte</label><input id="nrP" name="parte" maxlength="40" required placeholder="15410-NX7-003" autocapitalize="characters"></div>
+   <div class="f"><label for="nrN">Nombre</label><input id="nrN" name="nombre" maxlength="120" required></div>
+   <div class="f"><label for="nrE">Embarque</label><select id="nrE" name="embarqueId"><option value="">— compra local u otro</option>${D.embarques.map(e=>`<option value="${h(e.id)}">${h(e.nombre)}</option>`).join('')}</select></div>
+   <div class="f"><label for="nrF">Precio de compra en yenes (FOB)</label><input id="nrF" name="fobJpy" type="number" min="0" step="1"><div class="hint">Solo si viene de una factura de Honda</div></div>
+   <div class="f"><label for="nrV">Precio al piloto (${h(ajuste('moneda')||'USD')})</label><input id="nrV" name="precio" type="number" min="0" step="0.01"></div>
+   <div class="f"><label for="nrM">Stock mínimo</label><input id="nrM" name="minimo" type="number" min="0" step="1" value="0"></div></div>
+   <p class="small">Se crea con stock 0. Después registra la entrada o el conteo en «Registrar movimiento».</p><button class="p">Agregar</button></form>`);
+  $('#fNR').onsubmit=async ev=>{ ev.preventDefault(); const f=Object.fromEntries(new FormData(ev.target)); const parte=String(f.parte).trim().toUpperCase().replace(/\s+/g,'');
+    if(!/^[A-Z0-9][A-Z0-9_-]{2,39}$/.test(parte)){ toast('El número de parte solo lleva letras, números y guiones'); return; }
+    const rep=D.repuestos.find(x=>partePura(x.parte)===partePura(parte)); if(rep){ toast('Ya está en el catálogo: '+rep.parte+' · '+rep.nombre); return; }
+    if(!String(f.nombre).trim()){ toast('Escribe el nombre'); return; }
+    const pr=num(f.precio), fo=num(f.fobJpy), mi=num(f.minimo); if([pr,fo,mi].some(v=>v!=null&&v<0)){ toast('Los valores no pueden ser negativos'); return; }
+    if(await guardar('repuestos',{id:'R'+parte,parte,nombre:String(f.nombre).trim(),grupo:'Agregado a mano',fobJpy:fo,embarqueId:f.embarqueId||null,fuentePrecio:'Agregado por '+(SES.autor||'encargado'),fechaPrecio:hoy(),comprado:0,verificar:false,precio:pr,moneda:ajuste('moneda')||'USD',stock:{CL:0,BR:0,AR:0},minimo:Math.round(mi||0)})){ toast('Repuesto agregado'); cerrar(); render(); } };
+}
+function movimiento(rep){
   abrir('Registrar movimiento de bodega', `<form id="fMv"><div class="grid g2">
    <div class="f"><label for="mvT">Tipo</label><select id="mvT" name="tipo"><option>Entrada por compra</option><option>Conteo (ajuste)</option><option>Traspaso entre bodegas</option><option>Salida a moto</option><option>Baja (dañado o perdido)</option></select></div>
    <div class="f"><label for="mvP">Repuesto</label><input id="mvP" name="parte" list="dlRep" required placeholder="Número de parte o nombre">${datalistRep()}</div>
@@ -699,6 +848,7 @@ function movimiento(){
    <div class="f"><label for="mvB2">Bodega destino (traspaso)</label><select id="mvB2" name="destino">${BODEGAS.map(([b,n])=>`<option value="${h(b)}">${n}</option>`).join('')}</select></div>
    <div class="f"><label for="mvM">Moto (salida)</label><select id="mvM" name="motoId"><option value="">—</option>${D.motos.map(m=>`<option value="${h(m.id)}">${h(etiquetaMoto(m))}</option>`).join('')}</select></div></div>
    <div class="f"><label for="mvN">Nota (factura, motivo)</label><input id="mvN" name="nota" placeholder="HRC-GP3-008, conteo de noviembre"></div><button class="p">Guardar movimiento</button></form>`);
+  if(rep){ $('#mvT').value='Conteo (ajuste)'; $('#mvP').value=rep.parte; $('#mvC').focus(); }
   $('#fMv').onsubmit=async ev=>{ev.preventDefault();const f=Object.fromEntries(new FormData(ev.target));const parte=String(f.parte).split(' · ')[0].trim();const r=D.repuestos.find(x=>x.parte===parte);if(!r){toast('Ese repuesto no está en el catálogo');return;}
    const c=num(f.cantidad); if(c==null||c<0||!Number.isInteger(c)){toast('La cantidad debe ser un número entero');return;} const ex={tipo:f.tipo,nota:f.nota,motoId:f.motoId||null};
    let ok=true;
@@ -730,7 +880,7 @@ function formCaida(c, motoFijo){
   const nueva=!c.id; const idC=uid('CA'); const admin=SES.rol!=='piloto'; const motos=motoFijo?[byId('motos',motoFijo)]:D.motos;
   abrir(nueva?'Reportar caída':'Caída '+fdia(c.fecha), `<form id="fC"><div class="grid g3">
    <div class="f"><label for="cM">Moto</label><select id="cM" name="motoId" ${motoFijo||!nueva?'disabled':''}>${motos.map(m=>`<option value="${h(m.id)}" ${c.motoId===m.id?'selected':''}>${h(etiquetaMoto(m))}</option>`).join('')}</select></div>
-   <div class="f"><label for="cE">Evento</label><select id="cE" name="eventoId">${D.eventos.map(e=>`<option value="${h(e.id)}" ${c.eventoId===e.id?'selected':''}>${h(e.nombre)}</option>`).join('')}</select></div>
+   <div class="f"><label for="cE">Evento</label><select id="cE" name="eventoId" ${nueva&&D.eventos.length?'required':''}>${optsEv(c.eventoId,'— Elige el evento —')}</select></div>
    <div class="f"><label for="cS">Sesión</label><select id="cS" name="sesion">${SESIONES.map(s=>`<option ${c.sesion===s?'selected':''}>${s}</option>`).join('')}</select></div>
    <div class="f"><label for="cF">Fecha</label><input id="cF" name="fecha" type="date" value="${h(c.fecha||hoy())}"></div>
    <div class="f"><label for="cC">Curva o lugar</label><input id="cC" name="curva" value="${h(c.curva)}" placeholder="Curva 5"></div>
@@ -743,8 +893,11 @@ function formCaida(c, motoFijo){
     <div class="row"><b>Total: <span id="cTot">${dinero(totalCaida(c),monedaCaida(c))}</span></b></div></fieldset>
     <div class="f"><label for="cEs">Estado</label><select id="cEs" name="estado">${Object.entries(ESTADOS_CAIDA).map(([k,[t]])=>`<option value="${h(k)}" ${c.estado===k?'selected':''}>${t}</option>`).join('')}</select><div class="hint">«Enviada al apoderado» deja el cargo visible en su teléfono para aceptarlo</div></div>`:''}
    ${!nueva&&c.aceptacion?`<div class="card" style="margin-bottom:10px">${pill('ok','Aceptado por '+c.aceptacion.nombre)} <span class="small">${fhora(c.aceptacion.ts)} · ${dinero(c.aceptacion.total,c.aceptacion.moneda)}</span></div>`:''}
+   ${admin&&!nueva?(c.revisadaTecnica?`<p class="small">${pill('ok','Moto revisada y liberada')} ${fhora(c.revisadaTecnica.ts)}</p>`:`<div class="banner" style="border-color:var(--crit)"><span><b>■ Moto por revisar tras la caída.</b> Cuando la revises y esté en condiciones, libérala. Guarda antes los cambios de este formulario.</span><span class="sp"></span><button type="button" class="s" id="cLib">Moto revisada: liberar</button></div>`):''}
    ${!nueva&&c.duda?`<div class="card" style="margin-bottom:10px">${pill('crit','Duda del apoderado')}<div>${h(c.duda)}</div></div>`:''}
    <div class="row">${nueva||admin?'<button class="p">Guardar</button>':''}${!nueva&&admin&&c.estado!=='cobrada'?'<button type="button" class="d" id="cDel">Borrar</button>':''}</div></form>`);
+  if(nueva) ligarEvento($('#cF'),$('#cE'));
+  if($('#cLib')) $('#cLib').onclick=async ev=>{ ev.target.disabled=true; if(await guardar('caidas',Object.assign({},byId('caidas',c.id),{revisadaTecnica:{ts:new Date().toISOString()}}))){ toast('Moto liberada'); cerrar(); render(); } else ev.target.disabled=false; };
   let fotos = (c.fotos||[]).slice();
   document.querySelectorAll('#cTh img[data-foto]').forEach(async img=>{ const r=await api({accion:'foto',id:img.dataset.foto}); if(r.ok&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(r.data)) img.src=r.data; else img.alt='Foto no disponible'; });
   const fi=$('#cFo'); if(fi) fi.onchange=async()=>{ fotos=(fotos.concat(await fotosDe(fi))).slice(0,4); $('#cTh').innerHTML=fotos.map(u=>/^drive:/.test(u)?`<img alt="Foto guardada">`:`<img src="${h(u)}" alt="Foto de la caída">`).join(''); };
@@ -753,8 +906,9 @@ function formCaida(c, motoFijo){
   if($('#cP')){ pintar(); $('#cPadd').onclick=()=>{piezas.push({parte:'',cantidad:1,precio:null});pintar();};
     $('#cP').oninput=ev=>{const t=ev.target;if(t.dataset.i==null)return;const p=piezas[t.dataset.i];p[t.dataset.k]=t.value; if(t.dataset.k==='parte'){const parte=String(t.value).split(' · ')[0].trim();const r=D.repuestos.find(x=>x.parte===parte);if(r&&r.precio!=null&&(p.precio==null||p.precio==='')){p.precio=r.precio; const pi=$('#cP').querySelector(`input[data-i="${t.dataset.i}"][data-k="precio"]`); if(pi) pi.value=r.precio;}} $('#cTot').textContent=dinero(totalCaida({piezas,manoObra:num(($('#cMo')||{}).value)}),monedaCaida(c));};
     $('#cP').onclick=ev=>{const q=ev.target.dataset.qi;if(q!=null){piezas.splice(+q,1);pintar();}}; $('#cMo').oninput=()=>{ $('#cTot').textContent=dinero(totalCaida({piezas,manoObra:num($('#cMo').value)}),monedaCaida(c)); }; }
-  if($('#cDel')) $('#cDel').onclick=()=>confirmar('¿Borrar esta caída? Las piezas ya descontadas no vuelven solas a la bodega.', async()=>{ if(await borrar('caidas',c.id)){cerrar();render();} });
+  if($('#cDel')) $('#cDel').onclick=()=>borrarConRepuestos(c.aceptacion?'El apoderado ya aceptó este cargo. Si borras la caída, también se pierde su aceptación. ¿Borrar?':(c.revisadaTecnica?'':'La moto aún no está liberada: al borrar la caída se apaga ese aviso. ')+'¿Borrar esta caída?', 'caidas', c.id, c.descontado||[], c.bodegaDescuento||'CL', {motoId:c.motoId, caidaId:c.id, nota:'Caída borrada '+fdia(c.fecha)});
   $('#fC').onsubmit=async ev=>{ ev.preventDefault(); const f=Object.fromEntries(new FormData(ev.target)); if(motoFijo) f.motoId=motoFijo; if(!nueva) f.motoId=c.motoId;
+    if(!exige(ev.target,[f.fecha>hoy()?{k:'fut',t:'La fecha no puede ser futura.'}:null, f.eventoId?evLejos(f.eventoId,f.fecha):null])) return;
     const fila=Object.assign({},c,f,{fotos, manoObra:num(f.manoObra)});
     if(admin&&!nueva){ fila.piezas=piezas.map(p=>({parte:String(p.parte).split(' · ')[0].trim(),cantidad:num(p.cantidad)||0,precio:num(p.precio)})).filter(p=>p.parte&&p.cantidad>0);
       const desconocidos=fila.piezas.filter(p=>!D.repuestos.some(x=>x.parte===p.parte)); if(desconocidos.length){toast('No está en el catálogo: '+desconocidos[0].parte);return;}
@@ -784,7 +938,7 @@ function formCaida(c, motoFijo){
 function vEventos(){
   const evs=D.eventos.slice().sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha)));
   return `<h1>Eventos y circuitos</h1><p class="lead">El largo de cada circuito convierte las vueltas en kilómetros. Escribe el largo oficial que publica el circuito o la FIM.</p>
-  <div class="grid g2"><div class="card"><h2>Circuitos</h2>${D.circuitos.length?`<div class="list">${D.circuitos.map(c=>`<div class="row"><span><b>${h(c.nombre)}</b> · ${num(c.largoKm)!=null?fmt(num(c.largoKm),3)+' km':'<span class="pill warn">▲ falta el largo</span>'}${c.fuente?`<div class="small">Fuente: ${h(c.fuente)}</div>`:''}</span><span class="sp"></span><button class="s" data-a="editCirc" data-id="${h(c.id)}">Editar</button></div>`).join('')}</div>`:'<div class="empty">Sin circuitos.</div>'}<button style="margin-top:10px" data-a="editCirc">Agregar circuito</button></div>
+  <div class="grid g2"><div class="card"><h2>Circuitos</h2>${D.circuitos.length?`<div class="list">${D.circuitos.map(c=>`<div class="row"><span><b>${h(c.nombre)}</b> · ${num(c.largoKm)!=null?fmt(num(c.largoKm),3)+' km'+(/confirmar/i.test(c.fuente||'')?' <span class="pill warn">▲ por confirmar</span>':''):'<span class="pill warn">▲ falta el largo</span>'}${c.fuente?`<div class="small">Fuente: ${h(c.fuente)}</div>`:''}</span><span class="sp"></span><button class="s" data-a="editCirc" data-id="${h(c.id)}">Editar</button></div>`).join('')}</div>`:'<div class="empty">Sin circuitos.</div>'}<button style="margin-top:10px" data-a="editCirc">Agregar circuito</button></div>
   <div class="card"><h2>Eventos</h2>${evs.length?`<div class="list">${evs.map(e=>`<div class="row"><span><b>${h(e.nombre)}</b> · ${fdia(e.fecha)} · ${h((byId('circuitos',e.circuitoId)||{}).nombre||'—')}</span><span class="sp"></span><button class="s" data-a="editEv" data-id="${h(e.id)}">Editar</button></div>`).join('')}</div>`:'<div class="empty">Sin eventos.</div>'}<button style="margin-top:10px" data-a="editEv">Agregar evento</button></div></div>`;
 }
 function editCirc(id){ const c=id?byId('circuitos',id):{};
@@ -813,17 +967,29 @@ function vMiMoto(){
   const dias=kmPorDia(m.id); const hoyK=dias[hoy()]||0; const lista=Object.entries(dias).sort((a,b)=>b[0].localeCompare(a[0])).slice(0,3);
   const vueltasHoy=D.tandas.filter(t=>t.motoId===m.id&&t.fecha===hoy()).reduce((s,t)=>s+(num(t.vueltas)||0),0);
   const pautaHoy=D.pautas.find(p=>p.motoId===m.id&&p.fecha===hoy());
+  const faltaDatos = !PRUEBA && !m.datosOk && m.faltaContacto!==undefined && (!m.numero||!m.piloto||!m.apoderado||m.faltaContacto);
   const juegos={}; D.tandas.filter(t=>t.motoId===m.id&&t.juego&&t.vueltas!=null).forEach(t=>{juegos[t.juego]=(juegos[t.juego]||0)+(num(t.vueltas)||0);});
-  return `<h1>${h(nombreMoto(m))}${m.piloto?' · '+h(m.piloto):''}</h1><p class="lead">Honda NSF250R · chasis <span class="mono">${h(m.chasis)}</span> · motor <span class="mono">${h(e?e.numero:'—')}</span>${PRUEBA?'':' · <button class="s" data-a="salirMoto">Salir de esta moto</button>'}</p>
+  return `<h1>${h(nombreMoto(m))}${m.piloto?' · '+h(m.piloto):''}</h1><p class="lead">Honda NSF250R · chasis <span class="mono">${h(m.chasis)}</span> · motor <span class="mono">${h(e?e.numero:'—')}</span>${PRUEBA?'':' · <button class="s" data-a="salirMoto">Salir de esta moto</button> <a href="#" data-a="soyEncargado">Soy encargado</a>'}</p>
+  ${faltaDatos?`<div class="banner"><span><b>Completa los datos del piloto.</b> Los necesitamos para la moto y para los cargos por caídas.</span><span class="sp"></span><button class="s p" data-a="misDatos">Completar</button></div>`:!PRUEBA&&m.faltaContacto!==undefined&&!m.datosOk?`<p class="small"><button class="s" data-a="misDatos">Corregir los datos del piloto</button></p>`:''}
   <div class="row" style="margin-bottom:14px"><button class="p" data-a="nuevaTanda" data-id="${h(m.id)}" style="flex:1;min-height:52px;font-size:17px">Anotar tanda</button><button data-a="nuevaPauta" data-id="${h(m.id)}" style="flex:1;min-height:52px">Llenar pauta</button><button data-a="nuevaCaida" data-id="${h(m.id)}" style="flex:1;min-height:52px">Reportar caída</button></div>
   <div class="grid g3" style="margin-bottom:12px"><div class="card kpi"><div class="l">Km de la jornada (hoy)</div><div class="v">${km(hoyK)}</div><div class="small">${fmt(vueltasHoy)} vueltas</div></div>
   <div class="card kpi"><div class="l">Pauta de hoy</div><div class="v" style="font-size:17px">${pautaHoy?'Llenada':'Pendiente'}</div><div class="small">${pautaHoy?h(pautaHoy.mecanico||''):'Llénala al terminar el trabajo'}</div></div>
   <div class="card kpi"><div class="l">Último reglaje</div><div class="v" style="font-size:17px">${ult?`${h(ult.pFD||'—')}/${h(ult.pFT||'—')} psi`:'—'}</div><div class="small">${ult?h(ult.sesion)+' · horquilla '+h(ult.hP||'—')+'/'+h(ult.hC||'—')+'/'+h(ult.hE||'—'):'Sin tandas'}</div></div></div>
-  ${(()=>{ const ph = PRUEBA ? porHacerLocal(m) : PORHACER; return `<div class="card" style="margin-bottom:12px"><h2>Mantención que toca</h2>${ph.length?ph.map(x=>`<div class="row" style="padding:6px 0;border-top:1px solid var(--line)"><span>${h(x.item)}${x.aviso?`<span class="small" style="display:block;color:var(--warn)">▲ ${h(x.aviso)}</span>`:''}${x.pagina?`<span class="small mono" style="display:block">Manual pág. ${h(x.pagina)}</span>`:''}</span><span class="sp"></span>${pill(x.st==='crit'?'crit':'warn',x.txt)}</div>`).join(''):'<p class="small">Nada pendiente por ahora. Si Alex aún no carga la historia de la moto, consulta con él.</p>'}<p class="small">Al terminar el trabajo, márcalo en la pestaña «Pauta».</p></div>`; })()}
+  ${(()=>{ const ph = PRUEBA ? porHacerLocal(m) : PORHACER; return `<div class="card" style="margin-bottom:12px"><h2>Mantención que toca</h2>${ph.length?ph.map(x=>`<div class="row" style="padding:6px 0;border-top:1px solid var(--line)"><span>${h(x.item)}${x.aviso?`<span class="small" style="display:block;color:var(--warn)">▲ ${h(x.aviso)}</span>`:''}${x.pagina?`<span class="small mono" style="display:block">Manual pág. ${h(x.pagina)}</span>`:''}</span><span class="sp"></span>${pill(x.st==='crit'?'crit':'warn',x.txt)}</div>`).join(''):'<p class="small">Nada pendiente por ahora. Si Alex aún no carga la historia de la moto, consulta con él.</p>'}<p class="small">Al terminar el trabajo, márcalo en la pestaña «Pauta». El aviso se apaga cuando Alex lo confirma.</p></div>`; })()}
   <details class="card" style="margin-bottom:12px"><summary><b>Al llegar a la pista · antes de cada salida</b></summary>${REV_LLEGADA.map(t=>`<div class="pi"><div class="pt">☐ ${h(t)}</div></div>`).join('')}<p class="small mono">Manual págs. 3-1 (revisión previa) y 3-2 (calentamiento)</p></details>
   <details class="card" style="margin-bottom:12px"><summary><b>Después de cada salida</b></summary>${REV_DESPUES.map(t=>`<div class="pi"><div class="pt">☐ ${h(t)}</div></div>`).join('')}<p class="small mono">Manual pág. 3-2 (revisión después de rodar)</p><p class="small">Práctica Moto4: anotar en la tanda lo que sintió el piloto.</p></details>
   ${lista.length?`<div class="card" style="margin-bottom:12px"><h2>Km por jornada</h2>${lista.map(([d,k])=>`<div class="row" style="padding:5px 0;border-top:1px solid var(--line)"><span>${fdia(d)}</span><span class="sp"></span><b>${km(k)}</b></div>`).join('')}<p class="small">Solo se muestran las jornadas de los últimos días.</p></div>`:''}
   ${Object.keys(juegos).length?`<div class="card"><h2>Vueltas por juego de neumáticos (últimos 3 días)</h2>${Object.entries(juegos).map(([j,v])=>`<div class="row" style="padding:5px 0;border-top:1px solid var(--line)"><span>${h(j)}</span><span class="sp"></span><b>${fmt(v)} vueltas</b></div>`).join('')}</div>`:''}`;
+}
+async function misDatos(){
+  const r=await api({accion:'misDatos'}); if(!r.ok){ toast(r.error||'No se pudieron leer los datos'); return; } const d=r.datos;
+  abrir('Datos del piloto', `<form id="fMD"><div class="grid g2"><div class="f"><label for="mdP">Nombre y apellido del piloto</label><input id="mdP" name="piloto" maxlength="80" required value="${h(d.piloto)}"></div>
+   <div class="f"><label for="mdN">Número de carrera</label><input id="mdN" name="numero" inputmode="numeric" maxlength="3" pattern="[0-9]{1,3}" required value="${h(d.numero)}"></div>
+   <div class="f"><label for="mdA">Apoderado o tutor</label><input id="mdA" name="apoderado" maxlength="80" required value="${h(d.apoderado)}"></div>
+   <div class="f"><label for="mdC">Teléfono o correo del apoderado</label><input id="mdC" name="contacto" maxlength="120" ${d.tieneContacto?'placeholder="Ya hay uno guardado: escribe solo si cambia"':'required'} value=""></div></div>
+   <p class="small">Solo los ve el equipo técnico de la Moto4. Alex los revisa y después ya no se pueden cambiar desde aquí.</p><button class="p">Guardar datos</button></form>`);
+  $('#fMD').onsubmit=async ev=>{ ev.preventDefault(); const f=Object.fromEntries(new FormData(ev.target)); const x=await api({accion:'misDatos',fila:f,base:d.v});
+    if(!x.ok){ toast(x.error||'No se pudo guardar'); return; } try{ await cargar(); }catch(e){} toast('Datos guardados'); cerrar(); render(); };
 }
 function vMisTandas(){ const ts=D.tandas.filter(t=>t.motoId===SES.moto).sort((a,b)=>String(b.fecha+b.editado).localeCompare(String(a.fecha+a.editado)));
   return `<h1>Mis tandas</h1><div class="row" style="margin-bottom:12px"><button class="p" data-a="nuevaTanda" data-id="${h(SES.moto)}">Anotar tanda</button></div>${tablaTandas(ts,false)}`; }
@@ -839,12 +1005,12 @@ function vMisCaidas(){ const cs=D.caidas.filter(c=>c.motoId===SES.moto).sort((a,
 function marcasPauta(p){ const it=p.items||{}; const si=PAUTA_ITEMS.filter(([k])=>(it[k]||{}).v==='si').length; const no=PAUTA_ITEMS.filter(([k])=>(it[k]||{}).v==='no').length; return {si,no}; }
 function tablaPautas(ps, conMoto){
   if(!ps.length) return '<div class="empty">Sin pautas registradas.</div>';
-  return `<div class="scroll"><table class="stack"><thead><tr><th>Fecha</th>${conMoto?'<th>Moto</th>':''}<th>Evento</th><th>Mecánico</th><th class="n">Hechos</th><th></th></tr></thead><tbody>${ps.map(p=>{ const c=marcasPauta(p); return `<tr><td>${fdia(p.fecha)}</td>${conMoto?`<td>${h(etiquetaMoto(byId('motos',p.motoId)))}</td>`:''}<td>${h((byId('eventos',p.eventoId)||{}).nombre||'—')}</td><td>${h(p.mecanico||'—')}</td><td class="n">${c.si} sí · ${c.no} no</td><td><button class="s" data-a="verPauta" data-id="${h(p.id)}">Ver</button></td></tr>`; }).join('')}</tbody></table></div>`;
+  return `<div class="scroll"><table class="stack"><thead><tr><th>Fecha</th>${conMoto?'<th>Moto</th>':''}<th>Evento</th><th>Mecánico</th><th class="n">Hechos</th>${conMoto?'<th>Plan</th>':''}<th></th></tr></thead><tbody>${ps.map(p=>{ const c=marcasPauta(p); return `<tr><td>${fdia(p.fecha)}</td>${conMoto?`<td>${h(etiquetaMoto(byId('motos',p.motoId)))}</td>`:''}<td>${h((byId('eventos',p.eventoId)||{}).nombre||'—')}</td><td>${h(p.mecanico||'—')}</td><td class="n">${c.si} sí · ${c.no} no</td>${conMoto?`<td>${({ok:pill('ok','En el plan'),leida:'<span class="small">Leída</span>',cambio:`<button class="s" data-a="pasarPauta" data-id="${h(p.id)}">▲ Cambió después: revisar</button>`,falta:`<button class="s p" data-a="pasarPauta" data-id="${h(p.id)}">Pasar al plan</button>`,revisar:`<button class="s" data-a="pasarPauta" data-id="${h(p.id)}">▲ Leer y revisar</button>`,nada:'<span class="small">Sin trabajos del plan</span>'})[estadoPauta(p)]}</td>`:''}<td><button class="s" data-a="verPauta" data-id="${h(p.id)}">Ver</button></td></tr>`; }).join('')}</tbody></table></div>`;
 }
 let FP = {moto:''};
 function vPautas(){
   const ps=D.pautas.filter(p=>!FP.moto||p.motoId===FP.moto).sort((a,b)=>String(b.fecha+b.editado).localeCompare(String(a.fecha+a.editado)));
-  return `<h1>Pautas de mantención</h1><p class="lead">La planilla de mantención de cada moto, llenada por el mecánico o el asistente desde el teléfono. Fuente: ${h(PAUTA_FUENTE)}.</p>
+  return `<h1>Pautas de mantención</h1><p class="lead">La planilla de mantención de cada moto, llenada por el mecánico o el asistente desde el teléfono. Cuando marca un trabajo del plan (aceite, líquido de frenos o embrague), toca «Pasar al plan» para confirmarlo. Fuente: ${h(PAUTA_FUENTE)}.</p>
   <div class="row" style="margin-bottom:12px"><select id="fpM" style="width:auto"><option value="">Todas las motos</option>${D.motos.map(m=>`<option value="${h(m.id)}" ${FP.moto===m.id?'selected':''}>${h(etiquetaMoto(m))}</option>`).join('')}</select><span class="sp"></span><button class="p" data-a="nuevaPauta">Nueva pauta</button></div>${tablaPautas(ps,true)}`;
 }
 function vMiPauta(){
@@ -862,7 +1028,7 @@ function formPauta(p, motoFijo){
   <div class="grid g3">
    <div class="f"><label for="p_moto">Moto</label><select id="p_moto" name="motoId" ${motoFijo?'disabled':''}>${motos.map(m=>`<option value="${h(m.id)}" ${p.motoId===m.id?'selected':''}>${h(etiquetaMoto(m))}</option>`).join('')}</select></div>
    <div class="f"><label for="p_fecha">Fecha</label><input id="p_fecha" name="fecha" type="date" value="${h(p.fecha||hoy())}" required></div>
-   <div class="f"><label for="p_ev">Evento (circuito)</label><select id="p_ev" name="eventoId"><option value="">—</option>${D.eventos.slice().sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha))).map(e=>`<option value="${h(e.id)}" ${p.eventoId===e.id?'selected':''}>${h(e.nombre)}</option>`).join('')}</select></div>
+   <div class="f"><label for="p_ev">Evento (circuito)</label><select id="p_ev" name="eventoId">${optsEv(p.eventoId,'Fuera de evento (taller)')}</select></div>
    <div class="f"><label for="p_mec">Mecánico responsable</label><input id="p_mec" name="mecanico" maxlength="80" value="${h(p.mecanico||'')}" required></div>
   </div>
   <div class="small" id="p_datos" style="margin:-4px 0 10px"></div>
@@ -875,6 +1041,7 @@ function formPauta(p, motoFijo){
   ${bloqueada?'<p class="small">Esta pauta tiene más de 3 días: para corregirla, pídelo a Alex.</p>':''}
   <div class="row">${bloqueada?'':'<button class="p">Guardar pauta</button>'}${!nueva&&!bloqueada?'<button type="button" class="d" id="pDel">Borrar</button>':''}<span class="small">${h(PAUTA_FUENTE)}</span></div></form>`);
   const datos=()=>{ const m=byId('motos',motoFijo||$('#p_moto').value); const e=m&&motorDe(m); $('#p_datos').innerHTML = m?`Chasis <span class="mono">${h(m.chasis)}</span> · Motor <span class="mono">${h(e?e.numero:'—')}</span> · Piloto ${h(m.piloto||'—')}`:''; };
+  if(nueva) ligarEvento($('#p_fecha'),$('#p_ev'));
   datos(); if(!motoFijo) $('#p_moto').onchange=datos;
   if(!nueva && $('#pDel')) $('#pDel').onclick=()=>confirmar('¿Borrar esta pauta?', async()=>{ if(await borrar('pautas',p.id)){ cerrar(); render(); } });
   $('#fP').onsubmit = async ev => { ev.preventDefault(); const F=new FormData(ev.target); const f=Object.fromEntries(F); if(motoFijo) f.motoId=motoFijo;
@@ -885,8 +1052,9 @@ function formPauta(p, motoFijo){
       if(Object.keys(x).length) items[k]=x; }
     const precinto={}; for(const [k] of PRECINTO_ITEMS){ const v=f['r_'+k]; if(v) precinto[k]=v; }
     if(!Object.keys(items).length){ toast('Marca al menos un punto de la pauta'); return; }
+    if(!exige(ev.target,[f.fecha>hoy()?{k:'fut',t:'La fecha no puede ser futura.'}:null, f.eventoId?evLejos(f.eventoId,f.fecha):null])) return;
     const m=byId('motos',f.motoId);
-    const fila=Object.assign({id:p.id||idP}, p, {motoId:f.motoId, motorId:(p.motoId===f.motoId&&p.motorId)||(m&&m.motorId), fecha:f.fecha, eventoId:f.eventoId||'', mecanico:String(f.mecanico).trim().slice(0,80), items, precinto, observaciones:String(f.observaciones||'').slice(0,2000)});
+    const fila=Object.assign({id:p.id||idP}, p, {motoId:f.motoId, motorId:m&&motorAlEditar(m,f.fecha,p.motoId===f.motoId&&p.fecha===f.fecha&&p.motorId), fecha:f.fecha, eventoId:f.eventoId||'', mecanico:String(f.mecanico).trim().slice(0,80), items, precinto, observaciones:String(f.observaciones||'').slice(0,2000)});
     if(await guardar('pautas',fila)){ toast('Pauta guardada'); cerrar(); render(); } };
 }
 
@@ -929,16 +1097,21 @@ document.addEventListener('click', async ev=>{
   else if(a==='verPauta'){ const p=byId('pautas',id); if(p&&(!piloto||p.motoId===SES.moto)) formPauta(p, piloto?SES.moto:null); }
   else if(a==='instalar' && avisoInstalar){ avisoInstalar.prompt(); try{ await avisoInstalar.userChoice; }catch(e){} avisoInstalar=null; render(); }
   else if(a==='reintentar'){ location.reload(); }
-  else if(a==='soyEncargado'){ ev.preventDefault(); pantallaClave(); }
+  else if(a==='soyEncargado'){ ev.preventDefault(); SES.codigo=''; SES.rol=null; SES.moto=null; pantallaClave(); }
   else if(a==='salirMoto'){ try{ localStorage.removeItem('m4t_c'); }catch(e){} location.replace(location.pathname); }
   else if(a==='ocultarApp'){ try{ localStorage.setItem('m4t_sin_aviso_app','1'); }catch(e){} render(); }
+  else if(piloto&&a==='misDatos') misDatos();
   else if(piloto) return;
   else if(a==='nuevaMant') nuevaMant(id);
+  else if(a==='pasarPauta'){ const p=byId('pautas',id); if(p&&byId('motos',p.motoId)) nuevaMant(p.motoId,p); }
+  else if(a==='corregirMant') corregirMant(id);
+  else if(a==='nuevoRep') nuevoRep();
   else if(a==='cambiarMotor') cambiarMotor(id);
   else if(a==='editMotor') editMotor(id);
   else if(a==='editRep') editRep(id);
   else if(a==='editEmb') editEmb(id);
   else if(a==='movimiento') movimiento();
+  else if(a==='contar'){ const x=byId('repuestos',id); if(x) movimiento(x); }
   else if(a==='editCirc') editCirc(id);
   else if(a==='editEv') editEv(id);
   else if(a==='copiar'){ try{ await navigator.clipboard.writeText(b.dataset.v); toast('Link copiado'); }catch(e){ toast('No se pudo copiar: selecciona el link y cópialo'); } }
@@ -995,8 +1168,8 @@ window.addEventListener('offline', ()=>toast('Sin internet: lo que anotes no se 
 // ======================= INICIO =======================
 function pantallaClave(err){
   $('#tabs').innerHTML='';
-  $('#app').innerHTML=`<div class="card" style="max-width:420px;margin:30px auto"><h1 style="font-size:22px">Encargado técnico</h1><p class="small">Entra con la clave del encargado de Moto4 Técnica. Se valida en el servidor.</p>${err?`<p class="pill crit">■ ${h(err)}</p>`:''}<form id="fL"><div class="f"><label for="lN">Tu nombre</label><input id="lN" name="autor" required autocomplete="name"></div><div class="f"><label for="lP">Clave</label><input id="lP" name="pin" type="password" required autocomplete="current-password"></div><button class="p" style="width:100%">Entrar</button></form></div>`;
-  $('#fL').onsubmit=async ev=>{ev.preventDefault();const f=Object.fromEntries(new FormData(ev.target));SES.pin=f.pin;SES.autor=f.autor;try{await cargar(); if(SES.rol!=='admin') throw new Error('Clave incorrecta'); render();}catch(e){SES.pin='';pantallaClave(e.message);}};
+  $('#app').innerHTML=`<div class="card" style="max-width:420px;margin:30px auto"><h1 style="font-size:22px">Encargado técnico</h1><p class="small">Entra con la clave del encargado de Moto4 Técnica. Se valida en el servidor.</p>${err?`<p class="pill crit">■ ${h(err)}</p>`:''}<form id="fL"><div class="f"><label for="lN">Tu nombre</label><input id="lN" name="autor" required autocomplete="name"></div><div class="f"><label for="lP">Clave</label><input id="lP" name="pin" type="password" required autocomplete="current-password"></div><button class="p" style="width:100%">Entrar</button></form>${enApp()?'':'<p class="small" style="margin-top:12px"><a href="/">← Volver al panel</a></p>'}</div>`;
+  $('#fL').onsubmit=async ev=>{ev.preventDefault();const f=Object.fromEntries(new FormData(ev.target));SES.pin=f.pin;SES.autor=f.autor;try{await cargar(); if(SES.rol!=='admin') throw new Error('Clave incorrecta'); try{ localStorage.removeItem('m4t_c'); }catch(e){} if(location.hash||location.search) history.replaceState(null,'',location.pathname); render();}catch(e){SES.pin='';pantallaClave(e.message);}};
 }
 // App instalada sin código guardado (en iPhone la app instalada no comparte datos con Safari): se pega el link
 function pantallaLink(){
@@ -1012,7 +1185,7 @@ async function iniciar(){
   if(PRUEBA){ await cargar(); SES.rol='admin'; SES.autor='Prueba'; if(c){ const m=D.motos.find(x=>x.codigo===c); if(m){SES.rol='piloto';SES.moto=m.id;TAB='mimoto';} } render(); return; }
   if(c){ SES.codigo=c; SES.autor='Piloto'; try{ await cargar(); if(SES.rol!=='piloto') throw new Error('Clave o link no válido'); SES.autor=etiquetaMoto(byId('motos',SES.moto)); TAB='mimoto'; render(); }
     catch(e){ $('#tabs').innerHTML='';
-      if(/no válido/i.test(String(e&&e.message))){ try{ localStorage.removeItem('m4t_c'); }catch(_){} $('#app').innerHTML='<div class="empty">Este link no es válido o fue cambiado. Pide uno nuevo a Alex.</div>'; }
+      if(/no válido/i.test(String(e&&e.message))){ try{ localStorage.removeItem('m4t_c'); }catch(_){} $('#app').innerHTML='<div class="empty">Este link no es válido o fue cambiado. Pide uno nuevo a Alex.<br><br><button data-a="soyEncargado">Soy encargado: entrar con la clave</button></div>'; }
       else { $('#app').innerHTML='<div class="empty">Sin señal o sin conexión con el servidor.<br><br><button class="p" data-a="reintentar">Volver a intentar</button></div>'; } }
     return; }
   if(enApp()){ pantallaLink(); return; }
